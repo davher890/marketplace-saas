@@ -2,6 +2,7 @@
 enum OrderStatus {
   received('Recibido'),
   processing('En preparación'),
+  ready('Listo'),
   shipped('Enviado'),
   delivered('Entregado'),
   cancelled('Cancelado');

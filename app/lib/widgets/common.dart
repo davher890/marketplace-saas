@@ -190,6 +190,7 @@ class OrderStatusChip extends StatelessWidget {
   static Color colorOf(OrderStatus status) => switch (status) {
     OrderStatus.received => const Color(0xFFE8C872),
     OrderStatus.processing => const Color(0xFFA8C5DA),
+    OrderStatus.ready => const Color(0xFF9FD1C7),
     OrderStatus.shipped => const Color(0xFFB9A8DA),
     OrderStatus.delivered => AppColors.sage,
     OrderStatus.cancelled => const Color(0xFFDDB0B0),

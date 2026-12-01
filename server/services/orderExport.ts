@@ -15,6 +15,7 @@ import type { OrderStatus } from './orders';
 const STATUS_LABELS: Record<OrderStatus, string> = {
   received: 'Recibido',
   processing: 'En preparación',
+  ready: 'Listo',
   shipped: 'Enviado',
   delivered: 'Entregado',
   cancelled: 'Cancelado',

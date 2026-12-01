@@ -10,7 +10,7 @@ import { sendPaymentConfirmedEmail, sendStatusChangeEmail } from './orderEmails'
 import { DELIVERY_METHODS, getSettings, isSpanishPostalCode, shippingFor } from './settings';
 
 /** Fulfilment only: whether the order is paid is `paid_at` (null = not paid). */
-export const ORDER_STATUSES = ['received', 'processing', 'shipped', 'delivered', 'cancelled'] as const;
+export const ORDER_STATUSES = ['received', 'processing', 'ready', 'shipped', 'delivered', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export type Order = Record<string, unknown> & {

@@ -295,6 +295,11 @@ const STATUS_COPY: Partial<Record<OrderStatus, { subject: string; heading: strin
     heading: 'Tu pedido está en preparación',
     message: 'Estamos preparando tu pedido <strong>#{n}</strong> a mano, con mucho cariño.',
   },
+  ready: {
+    subject: 'Tu pedido #{n} está listo',
+    heading: '¡Tu pedido está listo!',
+    message: 'Tu pedido <strong>#{n}</strong> ya está preparado. Te avisaremos cuando salga hacia ti (o pasa a recogerlo si elegiste recogida).',
+  },
   shipped: {
     subject: 'Tu pedido #{n} está en camino',
     heading: '¡Tu pedido está en camino!',
