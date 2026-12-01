@@ -20,6 +20,7 @@ Map<String, dynamic> _statsJson({int orders = 3}) => {
   'by_status': {
     'received': 2,
     'processing': 0,
+    'ready': 3,
     'shipped': 4,
     'delivered': 7,
     'cancelled': 1,

@@ -18,6 +18,7 @@ enum OrderView {
   open('En curso', 'en-curso', [
     OrderStatus.received,
     OrderStatus.processing,
+    OrderStatus.ready,
     OrderStatus.shipped,
   ]),
   closed('Históricos', 'historicos', [
@@ -27,6 +28,7 @@ enum OrderView {
   unpaid('Sin pagar', 'sin-pagar', [
     OrderStatus.received,
     OrderStatus.processing,
+    OrderStatus.ready,
     OrderStatus.shipped,
     OrderStatus.delivered,
   ], paid: false);
