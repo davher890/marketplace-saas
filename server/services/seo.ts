@@ -1,5 +1,6 @@
 import { HttpError } from '../http';
 import { getProductBySlug, listCategories, listProducts } from './catalog';
+import { plainText, richTextHtml } from './richText';
 
 /**
  * HTML for search engines and link previews. The shop is a Flutter app that
@@ -38,6 +39,7 @@ type Variant = { name: string; price_cents: number | null; is_active: boolean; p
 export type SeoProduct = {
   name: string;
   slug: string;
+  /** May carry formatting (`**negrita**`, `*cursiva*`, `__subrayado__`, see `richText.ts`). */
   description: string | null;
   base_price_cents: number;
   updated_at?: string;
@@ -241,7 +243,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
-    description: summary(product.description, 5000) || undefined,
+    description: summary(plainText(product.description), 5000) || undefined,
     image: images.length ? images : undefined,
     url,
     brand: { '@type': 'Brand', name: SHOP_NAME },
@@ -254,7 +256,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
   return {
     status: 200,
     title: `${product.name} · ${SHOP_NAME}`,
-    description: summary(product.description) || `${product.name}, hecho a mano en ${SHOP_NAME}.`,
+    description: summary(plainText(product.description)) || `${product.name}, hecho a mano en ${SHOP_NAME}.`,
     path: productPath(product.slug),
     image: images[0],
     ogType: 'product',
@@ -272,7 +274,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
       `<h1>${escapeHtml(product.name)}</h1>` +
       `<p><strong>${low === high ? '' : 'Desde '}${formatPrice(low)}</strong></p>` +
       (images[0] ? `<img src="${escapeHtml(images[0])}" alt="${escapeHtml(product.name)}" width="320">` : '') +
-      paragraphs(product.description) +
+      richTextHtml(product.description) +
       (named.length
         ? `<h2>Opciones</h2><ul>${named
             .map((v) => `<li>${escapeHtml(v.name)} · ${formatPrice(v.price_cents ?? product.base_price_cents)}</li>`)

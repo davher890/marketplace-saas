@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/money.dart';
+import '../../core/rich_text.dart';
 import '../../core/slug.dart';
 import '../../core/theme.dart';
 import '../../models/category.dart';
@@ -541,10 +542,9 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
                 onSupplier: (id) => setState(() => _supplierId = id),
                 onBoxSize: (size) => setState(() => _boxSize = size),
               ),
-              TextFormField(
+              RichTextField(
                 controller: _description,
-                decoration: const InputDecoration(labelText: 'Descripción'),
-                maxLines: 5,
+                labelText: 'Descripción',
               ),
               SwitchListTile(
                 title: const Text('Visible en la tienda'),

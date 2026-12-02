@@ -81,6 +81,22 @@ test('product page: title, price, schema.org offer, breadcrumbs', () => {
   assert.match(page.body, /<p>Perfectos para cumpleaños\.<\/p>/);
 });
 
+test('product description formatting: plain text in tags, strong/em/u in the visible HTML', () => {
+  const description = '**Lápices** de *madera* con __nombre__ <b>& más</b>\n\nOtro **párrafo**';
+  const page = productPage(SITE, product({ description }), categories);
+  const plain = 'Lápices de madera con nombre <b>& más</b> Otro párrafo';
+  assert.equal(page.description, plain);
+  assert.equal((page.jsonLd as any[])[0].description, plain);
+  assert.match(
+    page.body,
+    /<p><strong>Lápices<\/strong> de <em>madera<\/em> con <u>nombre<\/u> &lt;b&gt;&amp; más&lt;\/b&gt;<\/p><p>Otro <strong>párrafo<\/strong><\/p>/,
+  );
+  const html = renderPage(SHELL, page, SITE);
+  assert.doesNotMatch(html, /\*\*|__/);
+  assert.match(html, /<meta name="description" content="Lápices de madera con nombre &lt;b&gt;&amp; más&lt;\/b&gt; Otro párrafo">/);
+  assert.match(html, /<meta property="og:description" content="Lápices de madera con nombre/);
+});
+
 test('product with variants at different prices: "Desde" and an AggregateOffer', () => {
   const page = productPage(
     SITE,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/money.dart';
+import '../../core/rich_text.dart';
 import '../../core/auth.dart';
 import '../../core/theme.dart';
 import '../../models/product.dart';
@@ -243,7 +244,7 @@ class _ProductDetailState extends ConsumerState<_ProductDetail> {
         ),
         if (product.description != null) ...[
           const SizedBox(height: 24),
-          Text(
+          RichDescription(
             product.description!,
             style: textTheme.bodyLarge?.copyWith(color: AppColors.chocolate),
           ),
