@@ -176,6 +176,7 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
 | Stock: compare-and-swap updates (`… where stock = <value read>`, retried), so concurrent checkouts can't oversell | `stock.ts` |
 | Duplicating a product: the copy is hidden until reviewed, its variants have no SKU (SKUs are unique), and stored photos are copied, so deleting either product never removes the other's files. A failed copy is deleted again | `products.ts`, `images.ts` |
 | Products saved with their variants; slug, SKUs and variant ownership validated before writing anything | `products.ts` |
+| Product description formatting: a small Markdown subset, `**negrita**`, `*cursiva*`, `__subrayado__` (`\*`, `\_`, `\\` for a literal mark). A mark without its pair is shown as typed, so plain-text descriptions look the same, and nothing in it is HTML. The admin form has B / I / U buttons (and Ctrl/⌘+B, I, U) with a preview; the shop shows the formatting; the API saves it with Windows line ends and control characters removed. Search, the page description, Open Graph and schema.org use it without marks; the SEO HTML shows it as escaped `<strong>`, `<em>`, `<u>`. The server (`richText.ts`) and the app (`rich_text.dart`) parse it the same way | `richText.ts`, `products.ts`, app `rich_text.dart` |
 | Categories: two levels (menu + dropdowns), unique slug, a parent must be a main category, new ones go last, reordered by swapping with a sibling. Deleting is refused while a category has products or sub-categories (deactivate it to hide it) | `categories.ts` |
 | Images: uploaded straight to Storage with a signed upload from the API (JPG/PNG/WEBP/GIF only, into the product's folder), public URLs built from `storage_path` when reading, files deleted with the image or product | `images.ts` |
 | Sign in, sign up, sessions: Supabase Auth called only from the API, with a new client per call. Errors keep Supabase's code (`invalid_credentials`...) for the app to show in Spanish. Password recovery answers the same for any email | `sessions.ts` |
@@ -485,7 +486,9 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
   the app page plus that page's title, description, canonical URL, Open Graph tags
   (photo and price in WhatsApp or Instagram previews) and schema.org data (product,
   price, breadcrumbs).
-- The page's content (name, price, description, links) is in the HTML as text. It
+- The page's content (name, price, description, links) is in the HTML as text (the
+  product description's bold, italic and underline as `<strong>`, `<em>` and `<u>`;
+  in meta tags and schema.org it's plain text without marks). It
   shows while Flutter loads and is removed on Flutter's first frame.
 - Products and categories that don't exist answer 404.
 - `/robots.txt` keeps crawlers out of the admin, cart, checkout and account pages and

@@ -11,6 +11,7 @@ import {
   type ProductCosts,
 } from './costs';
 import * as images from './images';
+import { sanitizeRichText } from './richText';
 import {
   assertCategoriesExist,
   normalizeCategoryIds,
@@ -108,7 +109,13 @@ export const productSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Slug may only contain lowercase letters, numbers and dashes'),
-  description: optionalText(5000),
+  /** Plain text with optional `**negrita**`, `*cursiva*` and `__subrayado__` (see `richText.ts`). */
+  description: z
+    .string()
+    .nullish()
+    .transform((value) => (value ? sanitizeRichText(value) : ''))
+    .pipe(z.string().max(5000))
+    .transform((value) => value || null),
   base_price_cents: cents,
   is_customizable: z.boolean().default(false),
   customization_label: optionalText(80),

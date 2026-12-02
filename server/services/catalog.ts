@@ -2,6 +2,7 @@ import { badRequest, notFound } from '../http';
 import { supabase, unwrap } from '../supabase';
 import { withImageUrls } from './images';
 import { productCategoriesEmbed, withCategoryIds } from './productCategories';
+import { plainText } from './richText';
 
 // Public storefront catalog. Runs with the publishable key, so the RLS
 // policies decide what anyone may see (active categories, products, variants
@@ -106,7 +107,7 @@ export function searchScore(product: { name: string; description?: unknown }, qu
   if (words.length === 0) return 0;
   const name = searchable(product.name);
   if (words.every((word) => name.includes(word))) return 2;
-  const description = typeof product.description === 'string' ? searchable(product.description) : '';
+  const description = typeof product.description === 'string' ? searchable(plainText(product.description)) : '';
   const text = `${name} ${description}`;
   return words.every((word) => text.includes(word)) ? 1 : 0;
 }
