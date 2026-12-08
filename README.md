@@ -277,7 +277,8 @@ SITE_URL=https://www.xn--doagalleta-u9a.es
 | `API_BASE_URL` | Leave empty: the deployed web app calls the API on its own origin | Web build |
 | `FIREBASE_SERVICE_ACCOUNT` | Optional. Service account key JSON on one line, see [Push notifications](#6-push-notifications). Secret | API |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Optional. The mail server for order emails, see [Emails](#8-emails). `SMTP_PASSWORD` is secret | API |
-| `EMAIL_FROM` | Optional sender, e.g. `"Doña Galleta" <donagalletashop@gmail.com>`. Defaults to "Doña Galleta" and `SMTP_USER` | API |
+| `RESEND_API_KEY` | Optional. Sends the emails through [Resend](https://resend.com)'s HTTP API instead of SMTP (required on Cloudflare), see [Emails](#8-emails). Secret | API |
+| `EMAIL_FROM` | Sender, e.g. `"Doña Galleta" <donagalletashop@gmail.com>`. With SMTP it's optional and defaults to "Doña Galleta" and `SMTP_USER`; with Resend it's required and must be on a domain verified there | API |
 | `SITE_URL` | Optional. The shop's address, for the links in emails and the canonical URLs, sitemap and link previews (without it, the address the request came to) | API |
 
 ```bash
@@ -320,6 +321,32 @@ must always be set; on the deployed web app leave it empty to use the same origi
 3. Deploy. `scripts/vercel-build.sh` installs the pinned Flutter version and builds the
    web app into `app/build/web`. `vercel.json` sends every `/api/*` request to the
    single function in `api/index.ts`, and everything else to the Flutter app.
+
+### 4b. Or deploy to Cloudflare Workers
+
+The same code also runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)).
+The Worker ([`worker/index.ts`](worker/index.ts)) answers `/`, the category and product
+pages, the sitemap, `robots.txt` and `/api/*`, as `vercel.json` sends them to the API.
+Every other URL is the Flutter app's files, served by Cloudflare directly (free, not
+counted as Worker requests), with `index.html` for app routes such as `/cart`. Both add
+the same security headers (`worker/_headers` for the files; a test keeps them equal).
+
+1. *Workers & Pages → Create → Workers → Import a repository*, this repository, with:
+   - project name `dona-galleta` (as in `wrangler.jsonc`)
+   - build command `bash scripts/cloudflare-build.sh`
+   - deploy command `npx wrangler@4 deploy`
+   - build variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (and `GTM_ID`)
+2. In the Worker's *Settings → Variables and secrets*, add the variables from
+   [API environment](#2-api-environment) (all but `ALLOWED_ORIGINS`). `SITE_URL`
+   matters: `robots.txt` allows indexing only on that host, so the `*.workers.dev`
+   address stays out of Google.
+3. Workers can't send SMTP: emails need `RESEND_API_KEY` and `EMAIL_FROM` (see
+   [Emails](#8-emails)).
+4. To serve the shop's domain, add it in *Settings → Domains & Routes* (the domain's
+   DNS must be on Cloudflare). A redirect rule there can send `shop.` to `www`.
+
+Locally (Node 20 or later): `npm run build:cf`, then `npm run dev:cf` (reads `.env`,
+or `.dev.vars` if present).
 
 ### 5. Publish on Google Play
 
@@ -447,7 +474,15 @@ The API emails the shop's mailbox (the contact email in *Administración → Aju
 and every admin when an order is placed (besides the push notification).
 It emails the customer when they place it and whenever its status changes (in
 preparation, ready, shipped, delivered, cancelled) or it is marked paid. It sends plain SMTP through the shop's
-Gmail account. Without `SMTP_HOST`, nothing is sent and everything else works.
+Gmail account, or through Resend's HTTP API when `RESEND_API_KEY` is set (required on
+Cloudflare Workers, which can't send SMTP). Without `SMTP_HOST` or `RESEND_API_KEY`,
+nothing is sent and everything else works.
+
+With Resend: verify the shop's domain in Resend (it gives DNS records to add), create
+an API key, and set `RESEND_API_KEY` and `EMAIL_FROM` (an address on that domain,
+e.g. `"Doña Galleta" <pedidos@xn--doagalleta-u9a.es>`).
+
+With Gmail:
 
 1. The Gmail account needs **2-Step Verification**. Then, in
    [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords),
@@ -463,8 +498,8 @@ Gmail account. Without `SMTP_HOST`, nothing is sent and everything else works.
 How it works:
 
 - [`server/services/email.ts`](server/services/email.ts) is the only file that knows
-  how emails are sent. Moving to Brevo, IONOS or Resend means changing the `SMTP_*`
-  variables, or that file.
+  how emails are sent. Another provider means changing the `SMTP_*` variables, or
+  that file.
 - [`server/services/orderEmails.ts`](server/services/orderEmails.ts) has the texts.
   Everything the customer typed is escaped. A new order goes to the shop's contact
   email (or `SMTP_USER` if it's empty) and to every admin (from Supabase Auth), each

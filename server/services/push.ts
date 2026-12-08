@@ -1,4 +1,3 @@
-import { createSign } from 'node:crypto';
 import { z } from 'zod';
 
 import type { AuthUser } from '../auth';
@@ -60,7 +59,24 @@ function serviceAccount(): ServiceAccount | null {
   return parsed as ServiceAccount;
 }
 
-const base64url = (value: string | Buffer) => Buffer.from(value).toString('base64url');
+const base64url = (value: string | ArrayBuffer) =>
+  (typeof value === 'string' ? Buffer.from(value) : Buffer.from(new Uint8Array(value))).toString('base64url');
+
+/**
+ * Signs with the service account's RSA key (RS256). Web Crypto rather than
+ * node:crypto so the same code runs on Node (Vercel) and Cloudflare Workers.
+ */
+async function signRs256(data: string, privateKeyPem: string): Promise<ArrayBuffer> {
+  const der = Buffer.from(privateKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''), 'base64');
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    new Uint8Array(der),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  return crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(data));
+}
 
 // Reused while the function instance stays warm (tokens last one hour).
 let cachedToken: { value: string; expiresAt: number } | null = null;
@@ -79,7 +95,7 @@ async function accessToken(account: ServiceAccount): Promise<string> {
       exp: issuedAt + 3600,
     }),
   );
-  const signature = createSign('RSA-SHA256').update(`${header}.${claims}`).sign(account.private_key);
+  const signature = await signRs256(`${header}.${claims}`, account.private_key);
   const assertion = `${header}.${claims}.${base64url(signature)}`;
 
   const response = await fetch('https://oauth2.googleapis.com/token', {

@@ -8,3 +8,7 @@ node_modules/
 .vscode/
 supabase/.temp/
 supabase/.branches/
+
+# Cloudflare Workers (wrangler dev)
+.wrangler/
+.dev.vars

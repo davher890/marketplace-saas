@@ -1,7 +1,7 @@
 {
   "name": "dona-galleta",
   "private": true,
-  "description": "Doña Galleta - API (Vercel function) and build for the Flutter web app",
+  "description": "Doña Galleta - API (Vercel function or Cloudflare Worker) and build for the Flutter web app",
   "engines": {
     "node": ">=20"
   },
@@ -10,7 +10,10 @@
     "dev": "vercel dev",
     "typecheck": "tsc --noEmit",
     "build:web": "bash scripts/vercel-build.sh",
-    "test": "node --import tsx --test server/services/*.test.ts"
+    "test": "node --import tsx --test server/services/*.test.ts worker/*.test.ts",
+    "dev:cf": "npx wrangler@4 dev",
+    "build:cf": "bash scripts/cloudflare-build.sh",
+    "deploy:cf": "npx wrangler@4 deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
