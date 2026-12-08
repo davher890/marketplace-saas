@@ -12,6 +12,9 @@
   "compatibility_date": "2026-11-01",
   // Buffer, process.env (filled from the variables and secrets) and node:crypto.
   "compatibility_flags": ["nodejs_compat"],
+  // Keep the variables set in the dashboard: without this, every deploy
+  // (including the Git builds) deletes the ones not listed in this file.
+  "keep_vars": true,
   "assets": {
     "directory": "./app/build/web",
     "binding": "ASSETS",
