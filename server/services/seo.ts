@@ -29,7 +29,10 @@ type Category = {
   parent_id: string | null;
   name: string;
   slug: string;
+  /** May carry formatting, like product descriptions. */
   description: string | null;
+  /** The page's title in Google, instead of the name. */
+  seo_title?: string | null;
   image_url: string | null;
 };
 
@@ -95,15 +98,6 @@ export function formatPrice(cents: number): string {
 /** 1250 -> "12.50", for schema.org and Open Graph. */
 const plainPrice = (cents: number) => (cents / 100).toFixed(2);
 
-function paragraphs(text: string | null): string {
-  return (text ?? '')
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-}
-
 /** Lowest and highest price of the active variants (the base price without variants). */
 export function priceRange(product: SeoProduct): { low: number; high: number; count: number } {
   const variants = product.product_variants.filter((v) => v.is_active);
@@ -126,12 +120,24 @@ export function visibleCategories(categories: Category[]): Category[] {
   return categories.filter((c) => !c.parent_id || ids.has(c.parent_id));
 }
 
-function productLinks(products: SeoProduct[]): string {
+/** First photo of a product (lowest position), if it has any. */
+function firstImage(product: SeoProduct): string | undefined {
+  return [...product.product_images].sort((a, b) => a.position - b.position)[0]?.url;
+}
+
+/**
+ * The products as links, each with its first photo (named after the product,
+ * so it can show up in Google Images) when [withImages].
+ */
+function productLinks(products: SeoProduct[], withImages = false): string {
   if (products.length === 0) return '<p>Todavía no hay productos aquí.</p>';
-  const items = products.map(
-    (p) =>
-      `<li><a href="${productPath(p.slug)}">${escapeHtml(p.name)}</a> · desde ${formatPrice(priceRange(p).low)}</li>`,
-  );
+  const items = products.map((p) => {
+    const image = withImages ? firstImage(p) : undefined;
+    const photo = image
+      ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(p.name)}" width="160" height="160" loading="lazy" style="display:block;object-fit:cover">`
+      : '';
+    return `<li><a href="${productPath(p.slug)}">${photo}${escapeHtml(p.name)}</a> · desde ${formatPrice(priceRange(p).low)}</li>`;
+  });
   return `<ul>${items.join('')}</ul>`;
 }
 
@@ -188,8 +194,9 @@ export function categoryPage(site: string, category: Category, categories: Categ
   const parent = visible.find((c) => c.id === category.parent_id);
   const children = visible.filter((c) => c.parent_id === category.id);
   const names = products.slice(0, 4).map((p) => p.name.toLowerCase());
-  const description = category.description?.trim()
-    ? summary(category.description)
+  const text = plainText(category.description).trim();
+  const description = text
+    ? summary(text)
     : summary(`${category.name} en ${SHOP_NAME}, regalos personalizados hechos a mano${names.length ? `: ${names.join(', ')}` : ''}.`);
   const trail = [
     { name: SHOP_NAME, path: '/' },
@@ -198,10 +205,10 @@ export function categoryPage(site: string, category: Category, categories: Categ
   ];
   return {
     status: 200,
-    title: `${category.name} · ${SHOP_NAME}`,
+    title: `${category.seo_title?.trim() || category.name} · ${SHOP_NAME}`,
     description,
     path: categoryPath(category.slug),
-    image: category.image_url ?? products.find((p) => p.product_images.length > 0)?.product_images[0].url,
+    image: category.image_url ?? products.map(firstImage).find(Boolean),
     jsonLd: [
       breadcrumbs(site, trail),
       {
@@ -218,9 +225,9 @@ export function categoryPage(site: string, category: Category, categories: Categ
     ],
     body:
       (parent ? `<p><a href="${categoryPath(parent.slug)}">${escapeHtml(parent.name)}</a></p>` : '') +
-      `<h1>${escapeHtml(category.name)}</h1>${paragraphs(category.description)}` +
+      `<h1>${escapeHtml(category.name)}</h1>${richTextHtml(category.description)}` +
       categoryLinks(children) +
-      productLinks(products),
+      productLinks(products, true),
   };
 }
 

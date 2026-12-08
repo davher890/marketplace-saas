@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/rich_text.dart';
 import '../../core/slug.dart';
 import '../../core/theme.dart';
 import '../../models/category.dart';
@@ -387,6 +388,9 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   late final _description = TextEditingController(
     text: widget.category?.description,
   );
+  late final _seoTitle = TextEditingController(
+    text: widget.category?.seoTitle,
+  );
   late String? _parentId = widget.initialParentId;
   late bool _isActive = widget.category?.isActive ?? true;
 
@@ -412,6 +416,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
     _name.dispose();
     _slug.dispose();
     _description.dispose();
+    _seoTitle.dispose();
     super.dispose();
   }
 
@@ -430,6 +435,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
             slug: _slug.text.trim(),
             parentId: _parentId,
             description: _description.text.trim(),
+            seoTitle: _seoTitle.text.trim(),
             isActive: _isActive,
           );
       if (mounted) Navigator.pop(context, true);
@@ -489,6 +495,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String?>(
                   initialValue: _parentId,
+                  // Long names fit (cut with "…") instead of overflowing.
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: 'Categoría padre',
                     helperText: _hasChildren
@@ -511,15 +519,28 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
                       : (value) => setState(() => _parentId = value),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                RichTextField(
                   controller: _description,
-                  decoration: const InputDecoration(
-                    labelText: 'Descripción',
-                    helperText: 'Se muestra bajo el título de la categoría',
+                  labelText: 'Descripción',
+                  maxLines: 8,
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    'El primer párrafo se muestra bajo el título y el resto '
+                    'debajo de los productos. Google lee todo: cuenta qué hay, '
+                    'para quién y para qué ocasiones (hasta 3000 caracteres).',
+                    style: TextStyle(fontSize: 12),
                   ),
-                  minLines: 2,
-                  maxLines: 4,
-                  maxLength: 1000,
+                ),
+                TextFormField(
+                  controller: _seoTitle,
+                  decoration: const InputDecoration(
+                    labelText: 'Título para Google',
+                    hintText: 'p. ej. Bolsos personalizados con iniciales',
+                    helperText: 'Opcional. Si lo dejas vacío, se usa el nombre',
+                  ),
+                  maxLength: 70,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

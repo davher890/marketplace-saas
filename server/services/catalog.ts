@@ -36,7 +36,7 @@ export async function listCategories(): Promise<Row[]> {
   return unwrap(
     await supabase()
       .from('categories')
-      .select('id, parent_id, name, slug, description, image_url, position, is_active')
+      .select('id, parent_id, name, slug, description, seo_title, image_url, position, is_active')
       .eq('is_active', true)
       .order('position', { ascending: true })
       .order('name', { ascending: true }),

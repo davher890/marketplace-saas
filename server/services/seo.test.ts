@@ -137,6 +137,37 @@ test('category page lists its products and sub-categories', () => {
   assert.match(page.description, /^Navidad en Doña Galleta, regalos personalizados hechos a mano: lápices con nombre\.$/);
 });
 
+test('category page: title for Google, formatted description, product photos', () => {
+  const category = {
+    ...categories[0],
+    seo_title: 'Adornos de Navidad personalizados',
+    description: 'Adornos **hechos a mano** con *nombre*.\n\nPara el __árbol__ <b>& más</b>.',
+  };
+  const page = categoryPage(SITE, category, categories, [
+    product({
+      product_images: [
+        { position: 1, url: 'https://cdn.example/second.jpg', storage_path: 'b.jpg' },
+        { position: 0, url: 'https://cdn.example/first.jpg', storage_path: 'a.jpg' },
+      ],
+    }),
+    product({ name: 'Sin foto', slug: 'sin-foto', product_images: [] }),
+  ]);
+  assert.equal(page.title, 'Adornos de Navidad personalizados · Doña Galleta');
+  assert.equal(page.description, 'Adornos hechos a mano con nombre. Para el árbol <b>& más</b>.');
+  assert.match(page.body, /<h1>Navidad<\/h1>/);
+  assert.match(page.body, /<p>Adornos <strong>hechos a mano<\/strong> con <em>nombre<\/em>\.<\/p><p>Para el <u>árbol<\/u> &lt;b&gt;&amp; más&lt;\/b&gt;\.<\/p>/);
+  assert.match(
+    page.body,
+    /<a href="\/product\/lapices-con-nombre"><img src="https:\/\/cdn\.example\/first\.jpg" alt="Lápices con nombre" width="160" height="160" loading="lazy"/,
+  );
+  assert.match(page.body, /<a href="\/product\/sin-foto">Sin foto<\/a>/);
+  assert.equal(page.image, 'https://cdn.example/first.jpg');
+});
+
+test('category page without a title for Google uses the name', () => {
+  assert.equal(categoryPage(SITE, { ...categories[0], seo_title: '  ' }, categories, []).title, 'Navidad · Doña Galleta');
+});
+
 test('home page links visible top categories only', () => {
   const page = homePage(SITE, categories, [product()]);
   assert.match(page.body, /href="\/c\/navidad"/);
