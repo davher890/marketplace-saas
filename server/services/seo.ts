@@ -34,6 +34,8 @@ type Category = {
   /** The page's title in Google, instead of the name. */
   seo_title?: string | null;
   image_url: string | null;
+  /** Last change to the category itself (name, description...). */
+  updated_at?: string;
 };
 
 /** `stock` null: made to order, never sold out. */
@@ -365,15 +367,29 @@ export function robotsTxt(site: string, production: boolean): string {
   ].join('\n');
 }
 
+/** The most recent of some ISO dates (they sort as text), if any. */
+function latest(dates: (string | null | undefined)[]): string | undefined {
+  return dates.reduce<string | undefined>((max, date) => (date && (!max || date > max) ? date : max), undefined);
+}
+
 export function sitemapXml(site: string, categories: Category[], products: SeoProduct[]): string {
   const entry = (path: string, lastmod?: string) =>
     `  <url><loc>${escapeHtml(`${site}${path}`)}</loc>${lastmod ? `<lastmod>${lastmod.slice(0, 10)}</lastmod>` : ''}</url>`;
-  const newest = products.map((p) => p.updated_at ?? '').sort().at(-1) || undefined;
+  const visible = visibleCategories(categories);
+  // A category's page changes with the category itself and with any product
+  // it shows: its own and its sub-categories' (a main category lists both).
+  const categoryLastmod = (category: Category) => {
+    const ids = new Set([category.id, ...visible.filter((c) => c.parent_id === category.id).map((c) => c.id)]);
+    return latest([
+      category.updated_at,
+      ...products.filter((p) => (p.category_ids ?? []).some((id) => ids.has(id))).map((p) => p.updated_at),
+    ]);
+  };
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    entry('/', newest),
-    ...visibleCategories(categories).map((c) => entry(categoryPath(c.slug))),
+    entry('/', latest([...products.map((p) => p.updated_at), ...visible.map((c) => c.updated_at)])),
+    ...visible.map((c) => entry(categoryPath(c.slug), categoryLastmod(c))),
     ...products.map((p) => entry(productPath(p.slug), p.updated_at)),
     entry('/privacidad.html'),
     '</urlset>',
