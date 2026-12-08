@@ -1,0 +1,27 @@
+// Cloudflare Workers deployment (the alternative to vercel.json).
+// The Worker (worker/index.ts) answers every request: the API, the pages for
+// search engines, and the Flutter web app from app/build/web.
+// Secrets and variables (SUPABASE_*, RESEND_API_KEY, FIREBASE_SERVICE_ACCOUNT…)
+// are set in the Cloudflare dashboard or with `npx wrangler secret put NAME`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dona-galleta",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Buffer, process.env (filled from the variables and secrets) and node:crypto.
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./app/build/web",
+    "binding": "ASSETS",
+    // Every request goes through the Worker, as "/" and the category and
+    // product pages are rendered by the API.
+    "run_worker_first": true
+  },
+  // SMTP can't work on Workers: emails go through Resend (RESEND_API_KEY).
+  "alias": {
+    "nodemailer": "./worker/no-smtp.ts"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

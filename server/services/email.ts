@@ -1,17 +1,23 @@
-import nodemailer, { type Transporter } from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 
-// Sending email. This is the only file that knows how: plain SMTP, today with
-// the shop's Gmail account (an app password, the same one Supabase Auth uses
-// for its own emails). Moving to Brevo, IONOS, Resend... is a matter of the
-// SMTP_* variables, or of rewriting [sendEmail].
+// Sending email. This is the only file that knows how, in one of two ways:
 //
-//   SMTP_HOST      smtp.gmail.com
-//   SMTP_PORT      465 (TLS) or 587 (STARTTLS)
-//   SMTP_USER      donagalletashop@gmail.com
-//   SMTP_PASSWORD  the app password (secret)
-//   EMAIL_FROM     optional, defaults to "Doña Galleta <SMTP_USER>"
+// 1. Resend's HTTP API (https://resend.com), which works everywhere, including
+//    Cloudflare Workers (they can't open SMTP connections):
+//      RESEND_API_KEY  the API key (secret)
+//      EMAIL_FROM      required, an address on a domain verified in Resend,
+//                      e.g. "Doña Galleta" <pedidos@xn--doagalleta-u9a.es>
 //
-// Without SMTP_HOST nothing is sent (and nothing fails).
+// 2. Plain SMTP, on Node only (Vercel, local): today the shop's Gmail account
+//    (an app password, the same one Supabase Auth uses for its own emails).
+//      SMTP_HOST      smtp.gmail.com
+//      SMTP_PORT      465 (TLS) or 587 (STARTTLS)
+//      SMTP_USER      donagalletashop@gmail.com
+//      SMTP_PASSWORD  the app password (secret)
+//      EMAIL_FROM     optional, defaults to "Doña Galleta <SMTP_USER>"
+//
+// RESEND_API_KEY wins when both are set. With neither, nothing is sent (and
+// nothing fails).
 
 export interface Email {
   to: string | string[];
@@ -46,13 +52,16 @@ function smtpConfig(): SmtpConfig | null {
 }
 
 export function emailConfigured(): boolean {
-  return Boolean(process.env.SMTP_HOST);
+  return Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
 }
 
 // Reused while the function instance stays warm.
 let transporter: Transporter | null = null;
 
-function transport(config: SmtpConfig): Transporter {
+async function transport(config: SmtpConfig): Promise<Transporter> {
+  // Loaded only when SMTP is used: the Cloudflare build replaces it with a stub
+  // (see wrangler.jsonc), as Workers can't open SMTP connections.
+  const nodemailer = (await import('nodemailer')).default;
   transporter ??= nodemailer.createTransport({
     host: config.host,
     port: config.port,
@@ -75,9 +84,14 @@ export async function sendEmail(email: Email): Promise<boolean> {
   const recipients = (Array.isArray(email.to) ? email.to : [email.to]).filter(Boolean);
   if (recipients.length === 0) return false;
   try {
+    const resendKey = process.env.RESEND_API_KEY;
+    if (resendKey) {
+      await sendWithResend(resendKey, recipients, email);
+      return true;
+    }
     const config = smtpConfig();
     if (!config) return false;
-    await transport(config).sendMail({
+    await (await transport(config)).sendMail({
       from: config.from,
       to: recipients,
       replyTo: email.replyTo,
@@ -90,4 +104,24 @@ export async function sendEmail(email: Email): Promise<boolean> {
     console.error(`Could not send "${email.subject}" to ${recipients.join(', ')}`, error);
     return false;
   }
+}
+
+async function sendWithResend(apiKey: string, recipients: string[], email: Email): Promise<void> {
+  const from = process.env.EMAIL_FROM;
+  if (!from) throw new Error('RESEND_API_KEY is set but EMAIL_FROM is missing');
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from,
+      to: recipients,
+      reply_to: email.replyTo,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+    }),
+    // A slow provider must not hold the request (and the order) for long.
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Resend answered ${response.status}: ${await response.text()}`);
 }
