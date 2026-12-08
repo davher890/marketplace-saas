@@ -17,6 +17,14 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!--
+    The same viewport Flutter sets when it starts, and the body without margin
+    or padding as Flutter leaves it: the page content shown while Flutter
+    loads (see server/services/seo.ts) doesn't move when Flutter takes over,
+    which PageSpeed counted as a layout shift (CLS).
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <style>html, body { margin: 0; padding: 0; }</style>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Regalos personalizados hechos a mano">
 
