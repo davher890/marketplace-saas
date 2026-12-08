@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { searchScore } from './catalog';
+import { categorySchema } from './categories';
 import { productSchema } from './products';
 import { parseRichText, plainText, richTextHtml, sanitizeRichText } from './richText';
 
@@ -76,6 +77,17 @@ test('productSchema saves the description sanitized, empty as null', () => {
   assert.equal(productSchema.parse({ ...base, description: null }).description, null);
   assert.equal(productSchema.parse(base).description, null);
   assert.equal(productSchema.safeParse({ ...base, description: 'a'.repeat(5001) }).success, false);
+});
+
+test('categorySchema: description sanitized like products, optional title for Google', () => {
+  const base = { name: 'Bolsos', slug: 'bolsos' };
+  const parsed = categorySchema.parse({ ...base, description: ' **Hola**\r\nmundo ', seo_title: '  Bolsos con iniciales ' });
+  assert.equal(parsed.description, '**Hola**\nmundo');
+  assert.equal(parsed.seo_title, 'Bolsos con iniciales');
+  assert.equal(categorySchema.parse({ ...base, description: '  ', seo_title: '' }).description, null);
+  assert.equal(categorySchema.parse(base).seo_title, null);
+  assert.equal(categorySchema.safeParse({ ...base, description: 'a'.repeat(3001) }).success, false);
+  assert.equal(categorySchema.safeParse({ ...base, seo_title: 'a'.repeat(71) }).success, false);
 });
 
 test('search ignores the formatting marks', () => {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/rich_text.dart';
 import '../../models/category.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
@@ -34,20 +35,19 @@ class CategoryScreen extends ConsumerWidget {
     final key = (slug: slug, sort: sort);
     final products = ref.watch(categoryProductsProvider(key));
 
+    final (intro, more) = splitDescription(category?.description);
+
     return PageTitle(
-      name: category?.name,
+      name: category?.seoTitle ?? category?.name,
       child: ContentWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionTitle(category?.name ?? ''),
-            if (category?.description != null)
+            if (intro != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  category!.description!,
-                  textAlign: TextAlign.center,
-                ),
+                child: RichDescription(intro, textAlign: TextAlign.center),
               ),
             if (root != null && subcategories.isNotEmpty)
               Padding(
@@ -90,6 +90,11 @@ class CategoryScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(categoryProductsProvider(key)),
               builder: (items) => ProductGrid(products: items),
             ),
+            if (more != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 32, bottom: 16),
+                child: RichDescription(more),
+              ),
           ],
         ),
       ),
@@ -122,4 +127,16 @@ class _SortMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A category's description split for the page: the first paragraph, shown
+/// under the title, and the rest, shown below the products so a long text
+/// doesn't push them down. Either is null when empty.
+(String?, String?) splitDescription(String? description) {
+  final text = description?.trim() ?? '';
+  if (text.isEmpty) return (null, null);
+  final match = RegExp(r'\n\s*\n').firstMatch(text);
+  if (match == null) return (text, null);
+  final rest = text.substring(match.end).trim();
+  return (text.substring(0, match.start).trim(), rest.isEmpty ? null : rest);
 }

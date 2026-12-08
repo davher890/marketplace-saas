@@ -86,6 +86,7 @@ class AdminRepository {
     required String slug,
     String? parentId,
     String? description,
+    String? seoTitle,
     bool isActive = true,
   }) async {
     final body = {
@@ -93,6 +94,7 @@ class AdminRepository {
       'slug': slug,
       'parent_id': parentId,
       'description': description,
+      'seo_title': seoTitle,
       'is_active': isActive,
     };
     final json = categoryId == null

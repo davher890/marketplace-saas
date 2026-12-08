@@ -161,14 +161,15 @@ TextSpan richTextSpan(String? source, {TextStyle? style}) => TextSpan(
 
 /// A formatted description (see [parseRichText]).
 class RichDescription extends StatelessWidget {
-  const RichDescription(this.text, {super.key, this.style});
+  const RichDescription(this.text, {super.key, this.style, this.textAlign});
 
   final String text;
   final TextStyle? style;
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) =>
-      Text.rich(richTextSpan(text, style: style));
+      Text.rich(richTextSpan(text, style: style), textAlign: textAlign);
 }
 
 /// Number of `*` right before [index] in [text].

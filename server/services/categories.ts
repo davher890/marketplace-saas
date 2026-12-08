@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { badRequest, conflict, notFound } from '../http';
 import { check, now, supabaseAdmin, unwrap } from '../supabase';
+import { sanitizeRichText } from './richText';
 
 // Admin panel only: called after the route checked the admin role. Uses the
 // service-role client because it must see and change inactive categories.
@@ -61,10 +62,17 @@ export const categorySchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Slug may only contain lowercase letters, numbers and dashes'),
+  /** Plain text with optional `**negrita**`, `*cursiva*` and `__subrayado__` (see `richText.ts`). */
   description: z
     .string()
+    .max(3000)
+    .nullish()
+    .transform((value) => (value ? sanitizeRichText(value) : '') || null),
+  /** The page's title in Google; empty means the name. */
+  seo_title: z
+    .string()
     .trim()
-    .max(1000)
+    .max(70)
     .nullish()
     .transform((value) => value || null),
   is_active: z.boolean().default(true),

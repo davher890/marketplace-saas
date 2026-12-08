@@ -58,4 +58,46 @@ void main() {
       expect(find.byTooltip('Subir'), findsNWidgets(4));
     },
   );
+
+  testWidgets(
+    'the edit dialog has the formatting buttons and the title for Google',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const category = Category(
+        id: 'c',
+        name: 'Bolsos',
+        slug: 'bolsos',
+        description: 'Bolsos **con iniciales**',
+        seoTitle: 'Bolsos personalizados con iniciales',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => showCategoryDialog(
+                    context,
+                    ref,
+                    all: const [category],
+                    category: category,
+                  ),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Negrita (Ctrl+B)'), findsOneWidget);
+      expect(find.text('Bolsos **con iniciales**'), findsOneWidget);
+      expect(find.text('Título para Google'), findsOneWidget);
+      expect(find.text('Bolsos personalizados con iniciales'), findsOneWidget);
+    },
+  );
 }

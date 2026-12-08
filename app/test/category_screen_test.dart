@@ -10,7 +10,15 @@ import 'package:go_router/go_router.dart';
 void main() {
   late List<({String slug, ProductSort sort})> loaded;
 
-  Future<GoRouter> pumpCategory(WidgetTester tester, String location) async {
+  Future<GoRouter> pumpCategory(
+    WidgetTester tester,
+    String location, {
+    Category category = const Category(
+      id: 'c1',
+      name: 'Navidad',
+      slug: 'navidad',
+    ),
+  }) async {
     tester.view.physicalSize = const Size(1200, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -35,9 +43,7 @@ void main() {
       ProviderScope(
         overrides: [
           categoriesProvider.overrideWith(
-            (ref) async => const [
-              Category(id: 'c1', name: 'Navidad', slug: 'navidad'),
-            ],
+            (ref) async => [category],
           ),
           categoryProductsProvider.overrideWith((ref, key) async {
             loaded.add(key);
@@ -77,5 +83,46 @@ void main() {
     await pumpCategory(tester, '/c/navidad?orden=precio-desc');
     expect(loaded.last, (slug: 'navidad', sort: ProductSort.priceDesc));
     expect(find.text('Precio: de mayor a menor'), findsWidgets);
+  });
+
+  testWidgets(
+    'the first paragraph of the description goes above the products and the rest below',
+    (tester) async {
+      await pumpCategory(
+        tester,
+        '/c/navidad',
+        category: const Category(
+          id: 'c1',
+          name: 'Navidad',
+          slug: 'navidad',
+          description: 'Adornos **a mano**.\n\nSegundo párrafo.\n\nTercero.',
+        ),
+      );
+      final intro = find.text('Adornos a mano.', findRichText: true);
+      final more = find.text(
+        'Segundo párrafo.\n\nTercero.',
+        findRichText: true,
+      );
+      expect(intro, findsOneWidget);
+      expect(more, findsOneWidget);
+      final sort = tester.getTopLeft(find.byType(DropdownMenu<ProductSort>));
+      expect(tester.getTopLeft(intro).dy, lessThan(sort.dy));
+      expect(tester.getTopLeft(more).dy, greaterThan(sort.dy));
+      // The marks are formatting, not text.
+      expect(find.textContaining('**', findRichText: true), findsNothing);
+    },
+  );
+
+  group('splitDescription', () {
+    test('empty or missing: nothing', () {
+      expect(splitDescription(null), (null, null));
+      expect(splitDescription('  \n '), (null, null));
+    });
+    test('one paragraph: all of it above', () {
+      expect(splitDescription(' Hola\nmundo '), ('Hola\nmundo', null));
+    });
+    test('several paragraphs: the first above, the rest below', () {
+      expect(splitDescription('Uno\n \nDos\n\nTres'), ('Uno', 'Dos\n\nTres'));
+    });
   });
 }

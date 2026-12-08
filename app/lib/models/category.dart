@@ -5,6 +5,7 @@ class Category {
     required this.slug,
     this.parentId,
     this.description,
+    this.seoTitle,
     this.imageUrl,
     this.position = 0,
     this.isActive = true,
@@ -15,7 +16,11 @@ class Category {
   final String? parentId;
   final String name;
   final String slug;
+  /// May carry formatting (see `core/rich_text.dart`).
   final String? description;
+
+  /// The page's title in Google and the browser tab, instead of [name].
+  final String? seoTitle;
   final String? imageUrl;
   final int position;
   final bool isActive;
@@ -31,6 +36,7 @@ class Category {
     name: json['name'] as String,
     slug: json['slug'] as String,
     description: json['description'] as String?,
+    seoTitle: json['seo_title'] as String?,
     imageUrl: json['image_url'] as String?,
     position: json['position'] as int? ?? 0,
     isActive: json['is_active'] as bool? ?? true,
