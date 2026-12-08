@@ -60,7 +60,7 @@ let transporter: Transporter | null = null;
 
 async function transport(config: SmtpConfig): Promise<Transporter> {
   // Loaded only when SMTP is used: the Cloudflare build replaces it with a stub
-  // (see wrangler.jsonc), as Workers can't open SMTP connections.
+  // (scripts/cloudflare-build.sh), as Workers can't open SMTP connections.
   const nodemailer = (await import('nodemailer')).default;
   transporter ??= nodemailer.createTransport({
     host: config.host,

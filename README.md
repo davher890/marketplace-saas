@@ -322,33 +322,27 @@ must always be set; on the deployed web app leave it empty to use the same origi
    web app into `app/build/web`. `vercel.json` sends every `/api/*` request to the
    single function in `api/index.ts`, and everything else to the Flutter app.
 
-### 4b. Or deploy to Cloudflare Workers
+### 4b. Or deploy to Cloudflare Pages
 
-The same code also runs as a Cloudflare Worker: [`worker/index.ts`](worker/index.ts)
-does what `vercel.json` does (the same rewrites to the API, the same security headers)
-and serves the Flutter build as static assets. Config in [`wrangler.jsonc`](wrangler.jsonc).
-Differences from Vercel:
+The same code also runs on Cloudflare Pages. [`worker/index.ts`](worker/index.ts) does
+what `vercel.json` does (the same rewrites to the API, the same security headers) and
+serves the Flutter build. `scripts/cloudflare-build.sh` builds the app and bundles that
+file as `app/build/web/_worker.js`, which Pages runs for every request. Config
+(`nodejs_compat`, output directory) in [`wrangler.jsonc`](wrangler.jsonc).
 
-- Workers can't send SMTP, so emails need `RESEND_API_KEY` and `EMAIL_FROM` (see
-  [Emails](#8-emails)).
-- Secrets and variables go in the Worker's *Settings → Variables and secrets*, or
-  `npx wrangler secret put NAME`. `process.env` reads them (`nodejs_compat`).
+1. *Workers & Pages → Create → Pages → Import an existing Git repository*, this
+   repository, framework preset **None**, build command
+   `bash scripts/cloudflare-build.sh`, build output directory `app/build/web`.
+2. In *Settings → Variables and Secrets*, add the variables from
+   [API environment](#2-api-environment) (all but `ALLOWED_ORIGINS`). Pages uses them
+   both for the build and for the API.
+3. Workers can't send SMTP: emails need `RESEND_API_KEY` and `EMAIL_FROM` (see
+   [Emails](#8-emails)).
+4. To serve the shop's domain, add it in *Custom domains* (the domain's DNS must be on
+   Cloudflare). A redirect rule there can send `shop.` to `www`.
 
-From your machine (Node 20 or later):
-
-```bash
-bash scripts/vercel-build.sh   # needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY
-npx wrangler@4 login
-npm run deploy:cf              # → https://dona-galleta.<account>.workers.dev
-```
-
-Or from Git: *Workers & Pages → Create → Import a repository*, with build command
-`bash scripts/vercel-build.sh`, deploy command `npx wrangler@4 deploy`, and
-`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (and `GTM_ID`) as **build** variables.
-To serve the shop's domain, add it in the Worker's *Settings → Domains & Routes*
-(the domain's DNS must be on Cloudflare). A redirect rule there can send `shop.` to `www`.
-
-`npm run dev:cf` runs the Worker locally (variables from `.dev.vars`, gitignored).
+Locally: `npm run build:cf`, then `npm run dev:cf` (variables from `.dev.vars`,
+gitignored).
 
 ### 5. Publish on Google Play
 

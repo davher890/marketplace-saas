@@ -1,11 +1,12 @@
-// Cloudflare Worker serving the whole site: the API, the pages for search
-// engines and the Flutter web app (static assets in app/build/web). It does
+// Cloudflare Pages worker serving the whole site: the API, the pages for search
+// engines and the Flutter web app (the static files in app/build/web).
+// scripts/cloudflare-build.sh bundles it as app/build/web/_worker.js. It does
 // what vercel.json does on Vercel: the same rewrites to the API and the same
 // security headers. Config in wrangler.jsonc.
 import { handle } from '../server/handler';
 
 interface Env {
-  /** The Flutter web build (wrangler.jsonc → assets). */
+  /** The Flutter web build: the static files Pages serves. */
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 

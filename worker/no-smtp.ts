@@ -1,4 +1,4 @@
-// Stands in for nodemailer in the Cloudflare build (wrangler.jsonc → alias):
+// Stands in for nodemailer in the Cloudflare build (scripts/cloudflare-build.sh):
 // Workers can't open SMTP connections, so emails go through Resend there
 // (server/services/email.ts).
 export default {
