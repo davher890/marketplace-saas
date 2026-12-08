@@ -1,14 +1,32 @@
-// Cloudflare Pages deployment (the alternative to vercel.json).
-// scripts/cloudflare-build.sh builds the Flutter app into app/build/web and the
-// API into app/build/web/_worker.js (worker/index.ts), which answers every
-// request: the API, the pages for search engines, and the app's files.
+// Cloudflare Workers deployment (the alternative to vercel.json).
+// scripts/cloudflare-build.sh builds the Flutter app into app/build/web.
+// The Worker (worker/index.ts) answers "/", the category and product pages,
+// the sitemap, robots.txt and the API; everything else is a static file served
+// by Cloudflare directly (free and not counted as Worker requests).
 // Variables and secrets (SUPABASE_*, RESEND_API_KEY, FIREBASE_SERVICE_ACCOUNT…)
-// are set in the Pages project's Settings → Variables and Secrets.
+// are set in the Worker's Settings → Variables and secrets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "marketplace-saas",
-  "pages_build_output_dir": "./app/build/web",
+  "name": "dona-galleta",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   // Buffer, process.env (filled from the variables and secrets) and node:crypto.
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./app/build/web",
+    "binding": "ASSETS",
+    // Keep in sync with apiPath() in worker/index.ts.
+    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml"],
+    // Any other URL without a file is an app route: serve index.html.
+    "not_found_handling": "single-page-application",
+    // Serve /app.html as is (the SEO pages read it), without redirecting to /app.
+    "html_handling": "none"
+  },
+  // SMTP can't work on Workers: emails go through Resend (RESEND_API_KEY).
+  "alias": {
+    "nodemailer": "./worker/no-smtp.ts"
+  },
+  "observability": {
+    "enabled": true
+  }
 }

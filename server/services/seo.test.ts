@@ -6,6 +6,7 @@ import {
   escapeHtml,
   formatPrice,
   homePage,
+  indexable,
   notFoundPage,
   pageResponse,
   productPage,
@@ -251,4 +252,22 @@ test('pageResponse: never serves a login page as the app, forwards the Vercel co
   assert.equal(response.status, 404);
   assert.match(await response.text(), /Página no encontrada/);
   assert.equal(seen.at(-1)?.get('cookie'), '_vercel_jwt=abc');
+});
+
+test('indexable: Vercel production, or the SITE_URL host anywhere else', (t) => {
+  const saved = { VERCEL_ENV: process.env.VERCEL_ENV, SITE_URL: process.env.SITE_URL };
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  delete process.env.VERCEL_ENV;
+  process.env.SITE_URL = 'https://www.example.es';
+  assert.equal(indexable(new Request('https://www.example.es/robots.txt')), true);
+  assert.equal(indexable(new Request('https://dona-galleta.acme.workers.dev/robots.txt')), false);
+  delete process.env.SITE_URL;
+  assert.equal(indexable(new Request('https://www.example.es/robots.txt')), false);
+  process.env.VERCEL_ENV = 'production';
+  assert.equal(indexable(new Request('https://shop.example.es/robots.txt')), true);
 });

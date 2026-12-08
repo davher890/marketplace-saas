@@ -408,6 +408,17 @@ export function siteUrl(request: Request): string {
 let cachedShell: string | undefined;
 
 /**
+ * Where the app page comes from when not from the site itself: the Cloudflare
+ * Worker reads it from its static files (worker/index.ts), as a Worker can't
+ * reliably fetch its own address.
+ */
+let shellSource: (() => Promise<Response>) | undefined;
+
+export function setAppShellSource(source: () => Promise<Response>): void {
+  shellSource = source;
+}
+
+/**
  * The built app page. `scripts/vercel-build.sh` publishes it as `app.html`
  * (not `index.html`, which Vercel would serve for `/` before any rewrite).
  * Read once per function instance: an instance belongs to one deployment.
@@ -423,11 +434,13 @@ async function appShell(request: Request): Promise<string> {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const response = await fetch(new URL('/app.html', new URL(request.url).origin), {
-    headers,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(5000),
-  });
+  const response = shellSource
+    ? await shellSource()
+    : await fetch(new URL('/app.html', new URL(request.url).origin), {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5000),
+      });
   if (response.status !== 200) throw new Error(`app.html: ${response.status}`);
   const text = await response.text();
   if (!text.includes('flutter_bootstrap.js')) throw new Error('app.html is not the app page');
@@ -489,8 +502,24 @@ export const loadProduct = (slug: string) => async (site: string) => {
   return productPage(site, product as unknown as SeoProduct, categories as Category[]);
 };
 
+/**
+ * Whether search engines may index this deployment: Vercel's production one,
+ * or any request to the SITE_URL host (e.g. on Cloudflare). Previews and the
+ * *.workers.dev address are not indexed.
+ */
+export function indexable(request: Request): boolean {
+  if (process.env.VERCEL_ENV === 'production') return true;
+  const configured = process.env.SITE_URL?.trim();
+  if (!configured) return false;
+  try {
+    return new URL(configured).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
 export async function robotsResponse(request: Request): Promise<Response> {
-  return new Response(robotsTxt(siteUrl(request), process.env.VERCEL_ENV === 'production'), {
+  return new Response(robotsTxt(siteUrl(request), indexable(request)), {
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': PUBLIC_CACHE },
   });
 }

@@ -1,16 +1,17 @@
-// Cloudflare Pages worker serving the whole site: the API, the pages for search
-// engines and the Flutter web app (the static files in app/build/web).
-// scripts/cloudflare-build.sh bundles it as app/build/web/_worker.js. It does
-// what vercel.json does on Vercel: the same rewrites to the API and the same
-// security headers. Config in wrangler.jsonc.
+// Cloudflare Worker serving the API and the pages for search engines; the
+// Flutter app's files are served by Cloudflare directly (wrangler.jsonc →
+// assets). Together they do what vercel.json does on Vercel: the same rewrites
+// to the API and the same security headers.
 import { handle } from '../server/handler';
+import { setAppShellSource } from '../server/services/seo';
 
 interface Env {
-  /** The Flutter web build: the static files Pages serves. */
+  /** The Flutter web build (wrangler.jsonc → assets). */
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-const SECURITY_HEADERS: Record<string, string> = {
+/** Keep in sync with worker/_headers (static files) and vercel.json. */
+export const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
@@ -20,7 +21,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 /**
- * The API path a request goes to, as `__path` (what vercel.json's rewrites
+ * The API path a request goes to (wrangler.jsonc → run_worker_first must
+ * send these URLs to the Worker), as `__path` (what vercel.json's rewrites
  * pass), or null for the app's static files.
  */
 export function apiPath(pathname: string): string | null {
@@ -41,16 +43,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     return handle(new Request(url, request));
   }
 
-  // A real file, or else the app page: the app routes the rest itself.
-  const asset = await env.ASSETS.fetch(request);
-  if (asset.status !== 404) return asset;
-  url.pathname = '/app.html';
-  url.search = '';
-  return env.ASSETS.fetch(new Request(url, { method: request.method, headers: request.headers }));
+  // e.g. /c/bolsos/extra: a file if there is one, or else the app.
+  return env.ASSETS.fetch(request);
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    // The page the SEO routes fill in, straight from the static files.
+    setAppShellSource(() => env.ASSETS.fetch(new Request(new URL('/app.html', request.url))));
     const response = await route(request, env);
     const withHeaders = new Response(response.body, response);
     for (const [key, value] of Object.entries(SECURITY_HEADERS)) withHeaders.headers.set(key, value);

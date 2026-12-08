@@ -322,27 +322,31 @@ must always be set; on the deployed web app leave it empty to use the same origi
    web app into `app/build/web`. `vercel.json` sends every `/api/*` request to the
    single function in `api/index.ts`, and everything else to the Flutter app.
 
-### 4b. Or deploy to Cloudflare Pages
+### 4b. Or deploy to Cloudflare Workers
 
-The same code also runs on Cloudflare Pages. [`worker/index.ts`](worker/index.ts) does
-what `vercel.json` does (the same rewrites to the API, the same security headers) and
-serves the Flutter build. `scripts/cloudflare-build.sh` builds the app and bundles that
-file as `app/build/web/_worker.js`, which Pages runs for every request. Config
-(`nodejs_compat`, output directory) in [`wrangler.jsonc`](wrangler.jsonc).
+The same code also runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)).
+The Worker ([`worker/index.ts`](worker/index.ts)) answers `/`, the category and product
+pages, the sitemap, `robots.txt` and `/api/*`, as `vercel.json` sends them to the API.
+Every other URL is the Flutter app's files, served by Cloudflare directly (free, not
+counted as Worker requests), with `index.html` for app routes such as `/cart`. Both add
+the same security headers (`worker/_headers` for the files; a test keeps them equal).
 
-1. *Workers & Pages → Create → Pages → Import an existing Git repository*, this
-   repository, framework preset **None**, build command
-   `bash scripts/cloudflare-build.sh`, build output directory `app/build/web`.
-2. In *Settings → Variables and Secrets*, add the variables from
-   [API environment](#2-api-environment) (all but `ALLOWED_ORIGINS`). Pages uses them
-   both for the build and for the API.
+1. *Workers & Pages → Create → Workers → Import a repository*, this repository, with:
+   - project name `dona-galleta` (as in `wrangler.jsonc`)
+   - build command `bash scripts/cloudflare-build.sh`
+   - deploy command `npx wrangler@4 deploy`
+   - build variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (and `GTM_ID`)
+2. In the Worker's *Settings → Variables and secrets*, add the variables from
+   [API environment](#2-api-environment) (all but `ALLOWED_ORIGINS`). `SITE_URL`
+   matters: `robots.txt` allows indexing only on that host, so the `*.workers.dev`
+   address stays out of Google.
 3. Workers can't send SMTP: emails need `RESEND_API_KEY` and `EMAIL_FROM` (see
    [Emails](#8-emails)).
-4. To serve the shop's domain, add it in *Custom domains* (the domain's DNS must be on
-   Cloudflare). A redirect rule there can send `shop.` to `www`.
+4. To serve the shop's domain, add it in *Settings → Domains & Routes* (the domain's
+   DNS must be on Cloudflare). A redirect rule there can send `shop.` to `www`.
 
-Locally: `npm run build:cf`, then `npm run dev:cf` (variables from `.dev.vars`,
-gitignored).
+Locally (Node 20 or later): `npm run build:cf`, then `npm run dev:cf` (reads `.env`,
+or `.dev.vars` if present).
 
 ### 5. Publish on Google Play
 
