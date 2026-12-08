@@ -492,7 +492,7 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
   shows while Flutter loads and is removed on Flutter's first frame.
 - Products and categories that don't exist answer 404.
 - `/robots.txt` keeps crawlers out of the admin, cart, checkout and account pages and
-  points to `/sitemap.xml`, built from the catalog. Preview deployments answer
+  points to `/sitemap.xml`, built from the catalog. Each URL has its last change date (`<lastmod>`): a product's own; a category's own or that of any product it shows (its sub-categories' too); the home page's, the newest of all, so Google knows what to read again. Preview deployments answer
   `Disallow: /`.
 - The pages are cached by Vercel for 5 minutes, so catalog changes reach them within
   that time.

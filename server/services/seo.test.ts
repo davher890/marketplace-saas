@@ -214,6 +214,22 @@ test('sitemap lists home, visible categories and products', () => {
   assert.match(xml, /\/product\/lapices-con-nombre<\/loc><lastmod>2026-11-20<\/lastmod>/);
 });
 
+test('sitemap: a category lastmod is its own change or its products', () => {
+  const dated = categories.map((c) => ({ ...c, updated_at: c.id === 'nav' ? '2026-12-08T09:00:00Z' : '2026-11-01T00:00:00Z' }));
+  const xml = sitemapXml(SITE, dated, [
+    product({ updated_at: '2026-11-25T10:00:00Z', category_ids: ['bolas'] }),
+    product({ slug: 'otro', updated_at: '2026-12-10T10:00:00Z', category_ids: ['hidden'] }),
+  ]);
+  // Navidad: its own change (Dec 8) is newer than its sub-category's product (Nov 25).
+  assert.match(xml, /\/c\/navidad<\/loc><lastmod>2026-12-08<\/lastmod>/);
+  // Packs bolas: its product (Nov 25) is newer than the category (Nov 1).
+  assert.match(xml, /\/c\/packs-bolas<\/loc><lastmod>2026-11-25<\/lastmod>/);
+  // Home: the newest of everything.
+  assert.match(xml, /example\.es\/<\/loc><lastmod>2026-12-10<\/lastmod>/);
+  // Without dates, no lastmod (as before).
+  assert.match(sitemapXml(SITE, categories, []), /\/c\/navidad<\/loc><\/url>/);
+});
+
 test('pageResponse: never serves a login page as the app, forwards the Vercel cookie', async (t) => {
   const seen: Headers[] = [];
   let reply = () => new Response('<html>Log in to Vercel</html>', { status: 200 });
