@@ -15,6 +15,13 @@
   // Keep the variables set in the dashboard: without this, every deploy
   // (including the Git builds) deletes the ones not listed in this file.
   "keep_vars": true,
+  // The shop's address. Workers custom domains don't accept internationalized
+  // names (doñagalleta.es), so it's a route on the zone; its DNS record must be
+  // proxied (orange cloud) for requests to reach the Worker.
+  "routes": [{ "pattern": "www.xn--doagalleta-u9a.es/*", "zone_name": "xn--doagalleta-u9a.es" }],
+  // Keep the *.workers.dev address (and preview URLs) for testing.
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./app/build/web",
     "binding": "ASSETS",
