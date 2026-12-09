@@ -33,8 +33,8 @@
     "binding": "ASSETS",
     // Keep in sync with apiPath() in worker/index.ts.
     "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml"],
-    // Any other URL without a file is an app route: serve index.html.
-    "not_found_handling": "single-page-application",
+    // Any other URL without a file goes to the Worker (app route or 404).
+    "not_found_handling": "none",
     // Serve /app.html as is (the SEO pages read it), without redirecting to /app.
     "html_handling": "none"
   },

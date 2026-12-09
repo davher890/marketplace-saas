@@ -9,9 +9,7 @@ cd "$ROOT_DIR"
 bash scripts/vercel-build.sh
 
 WEB="app/build/web"
-# Cloudflare answers app routes without a file (e.g. /cart) with index.html
-# ("single-page-application" in wrangler.jsonc). "/" itself still goes to the
-# Worker, which renders it for search engines.
-cp "$WEB/app.html" "$WEB/index.html"
+# No index.html: app routes without a file (e.g. /cart) and unknown addresses
+# go to the Worker (worker/index.ts), which serves app.html or a 404 page.
 # Security headers for the static files (the Worker adds them to its own responses).
 cp worker/_headers "$WEB/_headers"
