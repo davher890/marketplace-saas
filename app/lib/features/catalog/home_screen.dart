@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/decor.dart';
 import '../shell/store_shell.dart';
 import 'product_card.dart';
 
@@ -22,13 +24,31 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 32),
-            Text(
-              'Regalos hechos a mano, con mucho cariño',
-              textAlign: TextAlign.center,
-              style: textTheme.displayMedium,
+            const SizedBox(height: 40),
+            Reveal(
+              child: Column(
+                children: [
+                  Text(
+                    'HECHO A MANO EN ESPAÑA',
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: AppColors.mauve,
+                      letterSpacing: 3,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Regalos hechos a mano, con mucho cariño',
+                    textAlign: TextAlign.center,
+                    style: textTheme.displayLarge?.copyWith(height: 1.05),
+                  ),
+                  const SizedBox(height: 12),
+                  const StitchDivider(width: 220),
+                ],
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
             // Quick links to the categories, only on narrow screens: wider
             // ones already show them in the header menu.
             if (!StoreShell.isWide(context))

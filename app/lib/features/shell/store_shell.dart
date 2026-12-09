@@ -12,6 +12,7 @@ import '../../models/category.dart';
 import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/decor.dart';
 
 /// Layout shared by every storefront page: header with the wordmark,
 /// category menu, cart / account actions and the footer.
@@ -75,15 +76,17 @@ class StorePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(child: child),
-        // Keeps the footer at the bottom on short pages.
-        const SliverFillRemaining(
-          hasScrollBody: false,
-          child: Align(alignment: Alignment.bottomCenter, child: _Footer()),
-        ),
-      ],
+    return StoreBackdrop(
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: child),
+          // Keeps the footer at the bottom on short pages.
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(alignment: Alignment.bottomCenter, child: _Footer()),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -267,8 +270,11 @@ class _Footer extends ConsumerWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Hecho a mano', style: heading),
-          const SizedBox(height: 8),
+          Text(
+            shopName,
+            style: AppTheme.wordmark(size: 40, color: AppColors.cream),
+          ),
+          const SizedBox(height: 4),
           const Text('Diseñado y hecho a mano en España.', style: body),
         ],
       ),
@@ -305,19 +311,27 @@ class _Footer extends ConsumerWidget {
     ];
 
     return Container(
-      margin: const EdgeInsets.only(top: 48),
+      margin: const EdgeInsets.only(top: 64),
       color: AppColors.cocoa,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
-          child: Wrap(
-            spacing: 64,
-            runSpacing: 24,
-            alignment: WrapAlignment.spaceBetween,
-            children: columns,
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+      child: Column(
+        children: [
+          // A running stitch along the top edge, like a hem.
+          const StitchDivider(width: 240, color: AppColors.cream),
+          const SizedBox(height: 20),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Wrap(
+                spacing: 64,
+                runSpacing: 24,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: columns,
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

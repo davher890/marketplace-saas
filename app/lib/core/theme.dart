@@ -67,6 +67,7 @@ class AppTheme {
       textStyle: base,
       fontWeight: FontWeight.w700,
       color: AppColors.chocolate,
+      letterSpacing: 1.2,
     );
 
     final textTheme = bodyText.copyWith(
@@ -96,7 +97,7 @@ class AppTheme {
         color: AppColors.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         clipBehavior: Clip.antiAlias,
       ),
       filledButtonTheme: FilledButtonThemeData(
