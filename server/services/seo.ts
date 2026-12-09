@@ -21,6 +21,8 @@ import { getSettings, type ShopSettings } from './settings';
  */
 
 export const SHOP_NAME = 'Doña Galleta';
+/** The shop's profiles elsewhere: they tie the site to the brand for search engines. */
+const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
 const TAGLINE = 'Regalos personalizados hechos a mano';
 const HOME_DESCRIPTION =
   'Regalos personalizados hechos a mano: detalles con nombre para cumpleaños, comuniones, Navidad y el cole. Envíos a toda España.';
@@ -193,6 +195,7 @@ export function homePage(site: string, categories: Category[], products: SeoProd
         // Online shop shipping to all of Spain.
         areaServed: { '@type': 'Country', name: 'ES' },
         currenciesAccepted: 'EUR',
+        sameAs: SOCIAL_PROFILES,
       },
       { '@context': 'https://schema.org', '@type': 'WebSite', name: SHOP_NAME, url: `${site}/` },
     ],
