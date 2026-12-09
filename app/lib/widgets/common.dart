@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../models/order.dart';
 import '../repositories/api_client.dart';
+import 'decor.dart';
 
 const shopName = 'Doña Galleta';
 
@@ -265,19 +266,25 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.displaySmall,
+      padding: const EdgeInsets.only(top: 32, bottom: 24),
+      child: Column(
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.displaySmall,
+          ),
+          const SizedBox(height: 4),
+          const StitchDivider(width: 140),
+        ],
       ),
     );
   }
 }
 
-/// Tab-like button that mimics the site's menu: white and rounded, dark green
-/// when [selected]. Used for categories in the header and for sub-categories
-/// on a category page.
+/// Pill-shaped tab: white, dark green when [selected], easing between the
+/// two. Used for categories in the header and for sub-categories on a
+/// category page.
 class CategoryTabButton extends StatelessWidget {
   const CategoryTabButton({
     super.key,
@@ -292,15 +299,37 @@ class CategoryTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      style: FilledButton.styleFrom(
-        backgroundColor: selected ? AppColors.forest : AppColors.surface,
-        foregroundColor: selected ? AppColors.cream : AppColors.ink,
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-        elevation: 1,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(40),
+        boxShadow: [
+          BoxShadow(
+            color: (selected ? AppColors.forest : AppColors.chocolate)
+                .withValues(alpha: selected ? 0.28 : 0.06),
+            blurRadius: selected ? 12 : 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      onPressed: onPressed,
-      child: Text(label),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: selected ? AppColors.forest : AppColors.surface,
+          foregroundColor: selected ? AppColors.cream : AppColors.ink,
+          overlayColor: selected ? AppColors.cream : AppColors.forest,
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+          shape: const StadiumBorder(),
+          elevation: 0,
+          animationDuration: const Duration(milliseconds: 200),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      ),
     );
   }
 }
