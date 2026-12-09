@@ -6,7 +6,7 @@ import type { Transporter } from 'nodemailer';
 //    Cloudflare Workers (they can't open SMTP connections):
 //      RESEND_API_KEY  the API key (secret)
 //      EMAIL_FROM      required, an address on a domain verified in Resend,
-//                      e.g. "Doña Galleta" <pedidos@xn--doagalleta-u9a.es>
+//                      e.g. Doña Galleta <pedidos@xn--doagalleta-u9a.es>
 //
 // 2. Plain SMTP, on Node only (Vercel, local): today the shop's Gmail account
 //    (an app password, the same one Supabase Auth uses for its own emails).
