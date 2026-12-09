@@ -265,7 +265,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=donagalletashop@gmail.com
 SMTP_PASSWORD=
-SITE_URL=https://www.xn--doagalleta-u9a.es
+SITE_URL=https://shop.xn--doagalleta-u9a.es
 ```
 
 | Variable | Where to find it | Used by |
@@ -342,8 +342,12 @@ the same security headers (`worker/_headers` for the files; a test keeps them eq
    address stays out of Google.
 3. Workers can't send SMTP: emails need `RESEND_API_KEY` and `EMAIL_FROM` (see
    [Emails](#8-emails)).
-4. To serve the shop's domain, add it in *Settings → Domains & Routes* (the domain's
-   DNS must be on Cloudflare). A redirect rule there can send `shop.` to `www`.
+4. The shop lives at `shop.doñagalleta.es`: `wrangler.jsonc` routes it to the Worker
+   (custom domains don't accept internationalized names), and its DNS record must be
+   **Proxied**. The Android app calls the API there too (`API_BASE_URL`), so it must
+   never redirect. `www` and the bare domain redirect to `shop.` with a Cloudflare
+   *Redirect Rule* (301, keeping the path), so old links and Google results land on
+   the same page; `www` is kept for a future landing page.
 
 Locally (Node 20 or later): `npm run build:cf`, then `npm run dev:cf` (reads `.env`,
 or `.dev.vars` if present).
@@ -388,9 +392,9 @@ value until the next upload.
 
 - Icon `app/store/play/icon-512.png` and feature graphic `app/store/play/feature-graphic.png`.
   Screenshots: at least 2 phone screenshots.
-- Privacy policy URL: `https://www.xn--doagalleta-u9a.es/privacidad.html`
+- Privacy policy URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html`
   (`app/web/privacidad.html`).
-- Account deletion URL: `https://www.xn--doagalleta-u9a.es/privacidad.html#eliminar-cuenta`.
+- Account deletion URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html#eliminar-cuenta`.
   Users can also delete their account from *Mi perfil*.
 - Data safety form:
   - Collected: email, name, phone, address, purchase history and "other user content"
@@ -444,7 +448,7 @@ everything denied. Without `GTM_ID`, nothing is loaded and no banner is shown. T
 Android app has no analytics.
 
 1. **Google Analytics**: create a GA4 property with a *Web* data stream for
-   `https://www.xn--doagalleta-u9a.es`. Copy its measurement ID (`G-…`). In the
+   `https://shop.xn--doagalleta-u9a.es`. Copy its measurement ID (`G-…`). In the
    stream's *Enhanced measurement*, keep **Page changes based on browser history
    events** on: the shop is a single-page app, and that's how page views are counted
    when moving between pages.
@@ -480,7 +484,7 @@ nothing is sent and everything else works.
 
 With Resend: verify the shop's domain in Resend (it gives DNS records to add), create
 an API key, and set `RESEND_API_KEY` and `EMAIL_FROM` (an address on that domain,
-e.g. `"Doña Galleta" <pedidos@xn--doagalleta-u9a.es>`).
+e.g. `Doña Galleta <pedidos@xn--doagalleta-u9a.es>`; in `.env`, without quotes).
 
 With Gmail:
 
@@ -492,7 +496,7 @@ With Gmail:
    - `SMTP_PORT=465`
    - `SMTP_USER=` the Gmail address
    - `SMTP_PASSWORD=` the app password
-   - `SITE_URL=https://www.xn--doagalleta-u9a.es`
+   - `SITE_URL=https://shop.xn--doagalleta-u9a.es`
 3. Redeploy.
 
 How it works:
@@ -536,7 +540,7 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
 
 After deploying, add the site in
 [Google Search Console](https://search.google.com/search-console) and submit
-`https://www.xn--doagalleta-u9a.es/sitemap.xml`.
+`https://shop.xn--doagalleta-u9a.es/sitemap.xml`.
 
 ## Administrators
 

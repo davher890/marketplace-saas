@@ -10,7 +10,7 @@ import { getSettings } from './settings';
 //   place it and whenever its status changes.
 // None of them throws: a failed email never fails the order or the change.
 //
-// SITE_URL (e.g. https://www.xn--doagalleta-u9a.es) adds links to the order.
+// SITE_URL (e.g. https://shop.xn--doagalleta-u9a.es) adds links to the order.
 
 interface OrderItem {
   product_name: string;

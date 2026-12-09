@@ -15,10 +15,16 @@
   // Keep the variables set in the dashboard: without this, every deploy
   // (including the Git builds) deletes the ones not listed in this file.
   "keep_vars": true,
-  // The shop's address. Workers custom domains don't accept internationalized
-  // names (doñagalleta.es), so it's a route on the zone; its DNS record must be
-  // proxied (orange cloud) for requests to reach the Worker.
-  "routes": [{ "pattern": "www.xn--doagalleta-u9a.es/*", "zone_name": "xn--doagalleta-u9a.es" }],
+  // The shop's addresses. Workers custom domains don't accept internationalized
+  // names (doñagalleta.es), so they're routes on the zone; their DNS records
+  // must be proxied (orange cloud) for requests to reach the Worker.
+  // shop. is the shop (and the Android app's API). www redirects to shop. with
+  // a Redirect Rule, which runs before the Worker; its route stays until www
+  // gets its own landing page.
+  "routes": [
+    { "pattern": "shop.xn--doagalleta-u9a.es/*", "zone_name": "xn--doagalleta-u9a.es" },
+    { "pattern": "www.xn--doagalleta-u9a.es/*", "zone_name": "xn--doagalleta-u9a.es" }
+  ],
   // Keep the *.workers.dev address (and preview URLs) for testing.
   "workers_dev": true,
   "preview_urls": true,
