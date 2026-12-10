@@ -195,7 +195,7 @@ export function homePage(site: string, categories: Category[], products: SeoProd
         logo: `${site}/icons/Icon-512.png`,
         image: `${site}/icons/Icon-512.png`,
         email: settings?.contact_email || undefined,
-        telephone: settings?.contact_phone || undefined,
+        telephone: internationalPhone(settings?.contact_phone),
         // Online shop shipping to all of Spain.
         areaServed: { '@type': 'Country', name: 'ES' },
         currenciesAccepted: 'EUR',
@@ -217,6 +217,13 @@ export function homePage(site: string, categories: Category[], products: SeoProd
       (top.length ? `<h2>Categorías</h2>${categoryLinks(top)}` : '') +
       `<h2>Productos</h2>${productLinks(products)}`,
   };
+}
+
+/** A Spanish number as "+34 …" (as schema.org expects); other formats unchanged. */
+export function internationalPhone(phone: string | null | undefined): string | undefined {
+  const trimmed = phone?.trim();
+  if (!trimmed) return undefined;
+  return /^[6-9]\d{8}$/.test(trimmed.replace(/\s/g, '')) ? `+34 ${trimmed}` : trimmed;
 }
 
 export function categoryPage(site: string, category: Category, categories: Category[], products: SeoProduct[]): Page {
@@ -255,7 +262,7 @@ export function categoryPage(site: string, category: Category, categories: Categ
     ],
     body:
       (parent ? `<p><a href="${categoryPath(parent.slug)}">${escapeHtml(parent.name)}</a></p>` : '') +
-      `<h1>${escapeHtml(category.name)}</h1>${richTextHtml(category.description)}` +
+      `<h1>${escapeHtml(category.seo_title?.trim() || category.name)}</h1>${richTextHtml(category.description)}` +
       categoryLinks(children) +
       productLinks(products, true),
   };

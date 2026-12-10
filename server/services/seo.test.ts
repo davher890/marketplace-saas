@@ -5,6 +5,7 @@ import { faqJsonLd, faqPage, faqs } from './faq';
 
 import {
   categoryPage,
+  internationalPhone,
   escapeHtml,
   formatPrice,
   homePage,
@@ -160,7 +161,7 @@ test('category page: title for Google, formatted description, product photos', (
   ]);
   assert.equal(page.title, 'Adornos de Navidad personalizados · Doña Galleta');
   assert.equal(page.description, 'Adornos hechos a mano con nombre. Para el árbol <b>& más</b>.');
-  assert.match(page.body, /<h1>Navidad<\/h1>/);
+  assert.match(page.body, /<h1>Adornos de Navidad personalizados<\/h1>/);
   assert.match(page.body, /<p>Adornos <strong>hechos a mano<\/strong> con <em>nombre<\/em>\.<\/p><p>Para el <u>árbol<\/u> &lt;b&gt;&amp; más&lt;\/b&gt;\.<\/p>/);
   assert.match(
     page.body,
@@ -171,7 +172,9 @@ test('category page: title for Google, formatted description, product photos', (
 });
 
 test('category page without a title for Google uses the name', () => {
-  assert.equal(categoryPage(SITE, { ...categories[0], seo_title: '  ' }, categories, []).title, 'Navidad · Doña Galleta');
+  const page = categoryPage(SITE, { ...categories[0], seo_title: '  ' }, categories, []);
+  assert.equal(page.title, 'Navidad · Doña Galleta');
+  assert.match(page.body, /<h1>Navidad<\/h1>/);
 });
 
 test('home page links visible top categories only', () => {
@@ -282,7 +285,7 @@ const SETTINGS = {
 test('home page Store has contact details, Spain and the Instagram profile', () => {
   const store = (homePage(SITE, categories, [product()], SETTINGS).jsonLd as any[])[0];
   assert.equal(store.email, 'hola@example.es');
-  assert.equal(store.telephone, '600 000 000');
+  assert.equal(store.telephone, '+34 600 000 000');
   assert.deepEqual(store.areaServed, { '@type': 'Country', name: 'ES' });
   assert.deepEqual(store.sameAs, ['https://www.instagram.com/dona_galleta/']);
 });
@@ -353,4 +356,13 @@ test('product title for Google and SKU', () => {
   assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: 'LAP-01' }] }), 'LAP-01');
   assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: ' ' }] }), 'p-1');
   assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: 'A' }, { ...variant, sku: 'B', position: 1 }] }), 'p-1');
+});
+
+test('internationalPhone adds +34 to Spanish numbers only', () => {
+  assert.equal(internationalPhone('676 00 35 63'), '+34 676 00 35 63');
+  assert.equal(internationalPhone('912345678'), '+34 912345678');
+  assert.equal(internationalPhone('+34 676 00 35 63'), '+34 676 00 35 63');
+  assert.equal(internationalPhone('123'), '123');
+  assert.equal(internationalPhone('  '), undefined);
+  assert.equal(internationalPhone(null), undefined);
 });
