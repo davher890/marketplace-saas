@@ -43,7 +43,7 @@ class CategoryScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionTitle(category?.name ?? ''),
+            SectionTitle(category?.seoTitle ?? category?.name ?? ''),
             if (intro != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
