@@ -295,7 +295,7 @@ export async function adminUpdateOrder(
     );
   }
   const updated = (await getOrder(db, orderId))!;
-  // Awaited so it finishes before Vercel freezes the function; never throws.
+  // Awaited so it finishes before the response is sent; never throws.
   if (changed) await sendStatusChangeEmail(updated);
   if (markedPaid) await sendPaymentConfirmedEmail(updated);
   return updated;

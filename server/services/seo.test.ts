@@ -236,45 +236,39 @@ test('sitemap: a category lastmod is its own change or its products', () => {
   assert.match(sitemapXml(SITE, categories, []), /\/c\/navidad<\/loc><\/url>/);
 });
 
-test('pageResponse: never serves a login page as the app, forwards the Vercel cookie', async (t) => {
-  const seen: Headers[] = [];
-  let reply = () => new Response('<html>Log in to Vercel</html>', { status: 200 });
+test('pageResponse: never serves another page or a redirect as the app', async (t) => {
+  let reply = () => new Response('<html>Log in</html>', { status: 200 });
   t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
-    seen.push(new Headers(init.headers));
     assert.equal(init.redirect, 'manual');
     return reply();
   });
-  const request = new Request('https://preview.example/api?__path=seo/home', { headers: { cookie: '_vercel_jwt=abc' } });
+  const request = new Request('https://preview.example/api?__path=seo/home');
   const page = async () => notFoundPage('/x');
 
-  // Vercel's login page (or its redirect) is refused, and not kept.
+  // A login page (or a redirect to one) is refused, and not kept.
   assert.equal((await pageResponse(request, '/x', page)).status, 503);
-  reply = () => new Response(null, { status: 307, headers: { location: 'https://vercel.com/sso-api' } });
+  reply = () => new Response(null, { status: 307, headers: { location: 'https://example.com/login' } });
   assert.equal((await pageResponse(request, '/x', page)).status, 503);
 
   reply = () => new Response(SHELL, { status: 200 });
   const response = await pageResponse(request, '/x', page);
   assert.equal(response.status, 404);
   assert.match(await response.text(), /Página no encontrada/);
-  assert.equal(seen.at(-1)?.get('cookie'), '_vercel_jwt=abc');
 });
 
-test('indexable: Vercel production, or the SITE_URL host anywhere else', (t) => {
-  const saved = { VERCEL_ENV: process.env.VERCEL_ENV, SITE_URL: process.env.SITE_URL };
+test('indexable: only the SITE_URL host', (t) => {
+  const saved = { SITE_URL: process.env.SITE_URL };
   t.after(() => {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   });
-  delete process.env.VERCEL_ENV;
   process.env.SITE_URL = 'https://www.example.es';
   assert.equal(indexable(new Request('https://www.example.es/robots.txt')), true);
   assert.equal(indexable(new Request('https://dona-galleta.acme.workers.dev/robots.txt')), false);
   delete process.env.SITE_URL;
   assert.equal(indexable(new Request('https://www.example.es/robots.txt')), false);
-  process.env.VERCEL_ENV = 'production';
-  assert.equal(indexable(new Request('https://shop.example.es/robots.txt')), true);
 });
 
 const SETTINGS = {

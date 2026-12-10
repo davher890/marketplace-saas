@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import { apiPath, isAppRoute, SECURITY_HEADERS } from './index';
 
-test('apiPath sends the same URLs to the API as vercel.json', () => {
+test('apiPath sends the API and the page URLs to the API', () => {
   assert.equal(apiPath('/api/catalog/products'), 'catalog/products');
   assert.equal(apiPath('/api'), '');
   assert.equal(apiPath('/'), 'seo/home');

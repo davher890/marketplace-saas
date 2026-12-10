@@ -2,9 +2,9 @@ import { corsHeaders, errorResponse, json, Reply } from './http';
 import { router } from './routes';
 
 /**
- * Resolves the API path. On Vercel every `/api/*` request is rewritten to the
- * single `api/index.ts` function with the original path in `__path`
- * (see `vercel.json`); locally the path arrives untouched.
+ * Resolves the API path. The Worker (worker/index.ts) sends every API and
+ * page request to `/api` with the original path in `__path`; on the local
+ * dev server the path arrives untouched.
  */
 function resolvePath(url: URL): string {
   const rewritten = url.searchParams.get('__path');
@@ -13,7 +13,7 @@ function resolvePath(url: URL): string {
   return path.length > 1 ? path.replace(/\/+$/, '') : path;
 }
 
-/** Entry point shared by the Vercel function and the local dev server. */
+/** Entry point shared by the Cloudflare Worker and the local dev server. */
 export async function handle(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders(request) });

@@ -1,4 +1,4 @@
-// Cloudflare Workers deployment (the alternative to vercel.json).
+// Cloudflare Workers deployment: the whole site (API, pages for search engines, app).
 // scripts/cloudflare-build.sh builds the Flutter app into app/build/web.
 // The Worker (worker/index.ts) answers "/", the category and product pages,
 // the sitemap, robots.txt and the API; everything else is a static file served

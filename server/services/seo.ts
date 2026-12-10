@@ -17,8 +17,9 @@ import { getSettings, type ShopSettings } from './settings';
  *   on its first frame;
  * - a 404 status for products and categories that don't exist.
  *
- * `vercel.json` sends `/`, `/c/:slug`, `/product/:slug`, `/robots.txt` and
- * `/sitemap.xml` here; every other path still gets the plain app page.
+ * The Cloudflare Worker (worker/index.ts) sends `/`, `/c/:slug`,
+ * `/product/:slug`, `/robots.txt`, `/sitemap.xml`, `/llms.txt` and
+ * `/preguntas-frecuentes` here.
  */
 
 export const SHOP_NAME = 'Doña Galleta';
@@ -480,25 +481,17 @@ export function setAppShellSource(source: () => Promise<Response>): void {
 }
 
 /**
- * The built app page. `scripts/vercel-build.sh` publishes it as `app.html`
- * (not `index.html`, which Vercel would serve for `/` before any rewrite).
- * Read once per function instance: an instance belongs to one deployment.
- *
- * Preview deployments are behind Vercel's login, so the visitor's Vercel
- * cookie (or bypass header) goes along; without it Vercel redirects to its
- * login page, which must never be taken for the app page.
+ * The built app page. `scripts/build-web.sh` publishes it as `app.html`
+ * (not `index.html`, so `/` reaches the Worker instead of a static file).
+ * Read once per instance: an instance belongs to one deployment. Without a
+ * source (the local API server), it is fetched from the request's origin; a
+ * redirect or any other page must never be taken for the app page.
  */
 async function appShell(request: Request): Promise<string> {
   if (cachedShell) return cachedShell;
-  const headers = new Headers();
-  for (const name of ['cookie', 'x-vercel-protection-bypass']) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
   const response = shellSource
     ? await shellSource()
     : await fetch(new URL('/app.html', new URL(request.url).origin), {
-        headers,
         redirect: 'manual',
         signal: AbortSignal.timeout(5000),
       });
@@ -578,12 +571,10 @@ export const loadNotFound = async (): Promise<Page> => {
 };
 
 /**
- * Whether search engines may index this deployment: Vercel's production one,
- * or any request to the SITE_URL host (e.g. on Cloudflare). Previews and the
- * *.workers.dev address are not indexed.
+ * Whether search engines may index this deployment: only requests to the
+ * SITE_URL host. Previews and the *.workers.dev address are not indexed.
  */
 export function indexable(request: Request): boolean {
-  if (process.env.VERCEL_ENV === 'production') return true;
   const configured = process.env.SITE_URL?.trim();
   if (!configured) return false;
   try {

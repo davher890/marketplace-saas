@@ -6,7 +6,7 @@ admin panel for products and orders. The same Flutter app runs on the web and on
 | Part | Tech | Folder |
 | --- | --- | --- |
 | App (web + Android) | Flutter, Riverpod, go_router | [`app/`](app/) |
-| API (all business logic) | TypeScript on Vercel, supabase-js, zod | [`server/`](server/), [`api/index.ts`](api/index.ts) |
+| API (all business logic) | TypeScript on a Cloudflare Worker, supabase-js, zod | [`server/`](server/), [`worker/index.ts`](worker/index.ts) |
 | Database, auth, storage | Supabase (Postgres) | [`supabase/`](supabase/) |
 
 ## Run locally
@@ -48,7 +48,7 @@ flutter run -d android --dart-define-from-file=env.json
 ```
 
 On Android, `localhost` is the phone itself. Point `API_BASE_URL` in `app/env.json`
-to your deployed Vercel URL, or to `http://10.0.2.2:3000` when using the emulator.
+to the deployed site (`https://shop.xn--doagalleta-u9a.es`), or to `http://10.0.2.2:3000` when using the emulator.
 
 **Install a release build on a phone** (no hot reload, faster app). `flutter install`
 only installs an APK that is already built, and it uninstalls the old version
@@ -62,7 +62,7 @@ flutter install -d <device-id>
 ```
 
 - Rebuild after every code change or `env.json` change: the values are baked into the APK.
-- Release builds only allow HTTPS, so `API_BASE_URL` must be the Vercel URL
+- Release builds only allow HTTPS, so `API_BASE_URL` must be the deployed site
   (plain `http://`, such as `10.0.2.2`, only works in debug builds).
 - The APK is signed with the Google Play upload key when `app/android/key.properties`
   exists, and with the debug key otherwise (see [Publish on Google Play](#5-publish-on-google-play)).
@@ -79,7 +79,7 @@ cd app && flutter analyze && flutter test    # app
 ## Architecture
 
 ```
-Flutter app ──(everything: data, sign in, sessions; Bearer <access token>)──► Vercel API ──(supabase-js)──► Supabase REST / Auth / Storage
+Flutter app ──(everything: data, sign in, sessions; Bearer <access token>)──► API (Worker) ──(supabase-js)──► Supabase REST / Auth / Storage
      │                                     ├─ publishable key (public catalog, sign in, RLS applies)
      │                                     ├─ as the user (their token, RLS applies)
      │                                     └─ service role (admin, orders, stock), after its own checks
@@ -234,17 +234,17 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
    API can reach the tables.
 4. Authentication → URL Configuration, so the links in Supabase's emails (sign-up
    confirmation, password recovery) open the app:
-   - **Site URL**: the deployed web app, e.g. `https://<your-vercel-domain>`. It is
+   - **Site URL**: the deployed web app, `https://shop.xn--doagalleta-u9a.es`. It is
      `http://localhost:3000` by default, and links that don't name an allowed
      address (e.g. accounts created from Android) go there.
-   - **Redirect URLs**: `http://localhost:8000/**` and `https://<your-vercel-domain>/**`.
+   - **Redirect URLs**: `http://localhost:8000/**` and `https://shop.xn--doagalleta-u9a.es/**`.
      The web app asks for its own address (`/` after confirming an account,
      `/reset-password` for a new password); Supabase only honors it if it's listed.
 
    The link signs you in on the web app wherever you open it (the session comes in
    the link itself).
 5. Authentication → Rate Limits: Supabase counts sign-in and sign-up attempts per
-   IP address, and every attempt now comes from the API on Vercel, so all users
+   IP address, and every attempt now comes from the API (the Worker), so all users
    share the same limit. If people get "Demasiados intentos", raise the limits for
    sign-ins and token refreshes there.
 6. Optional: load sample data with `supabase/seed.sql`.
@@ -310,26 +310,18 @@ flutter run -d chrome --web-port 8000 --dart-define-from-file=env.json
 `env.local.json` is also gitignored, handy to keep a second set of values (e.g. local
 API vs. production) and switch with `--dart-define-from-file=env.local.json`.
 
-`API_BASE_URL` is `http://localhost:3000` locally, or your Vercel URL. On Android it
+`API_BASE_URL` is `http://localhost:3000` locally, or the deployed site. On Android it
 must always be set; on the deployed web app leave it empty to use the same origin.
 
-### 4. Deploy to Vercel
+### 4. Deploy to Cloudflare Workers
 
-1. Import the repository in Vercel (root directory = repository root).
-2. Add the environment variables from [API environment](#2-api-environment) (all but
-   `ALLOWED_ORIGINS`), including `SUPABASE_PUBLISHABLE_KEY` for the web build.
-3. Deploy. `scripts/vercel-build.sh` installs the pinned Flutter version and builds the
-   web app into `app/build/web`. `vercel.json` sends every `/api/*` request to the
-   single function in `api/index.ts`, and everything else to the Flutter app.
-
-### 4b. Or deploy to Cloudflare Workers
-
-The same code also runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)).
-The Worker ([`worker/index.ts`](worker/index.ts)) answers `/`, the category and product
-pages, the sitemap, `robots.txt` and `/api/*`, as `vercel.json` sends them to the API.
-Every other URL is the Flutter app's files, served by Cloudflare directly (free, not
-counted as Worker requests), with `index.html` for app routes such as `/cart`. Both add
-the same security headers (`worker/_headers` for the files; a test keeps them equal).
+The site runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)). The Worker
+([`worker/index.ts`](worker/index.ts)) answers `/api/*`, `/`, the category and product
+pages, the FAQ page, the sitemap, `robots.txt` and `llms.txt`. The Flutter app's files
+are served by Cloudflare directly (free, not counted as Worker requests). Any other URL
+reaches the Worker too: the app's routes (such as `/cart`) get `app.html`, and
+unknown addresses a 404 page. Both add the same security headers (`worker/_headers`
+for the files; a test keeps them equal).
 
 1. *Workers & Pages → Create → Workers → Import a repository*, this repository, with:
    - project name `dona-galleta` (as in `wrangler.jsonc`)
@@ -420,8 +412,8 @@ is set up, everything else works without them.
    `google-services.json` into `app/android/app/`. It isn't secret: it only says
    which Firebase project the app belongs to.
 3. **Server key**: Project settings → Service accounts → *Generate new private key*.
-   Paste the whole JSON file, on one line, as `FIREBASE_SERVICE_ACCOUNT` in Vercel
-   (Production) and in your local `.env`. It is secret: never commit it.
+   Paste the whole JSON file, on one line, as `FIREBASE_SERVICE_ACCOUNT` in the
+   Worker's variables (as a secret) and in your local `.env`. It is secret: never commit it.
 4. Run migrations `…05_push_devices.sql` and `…06_push_devices_anyone.sql` in Supabase.
 5. Rebuild the app. It asks for the permission when it opens, and the device is
    registered in `push_devices`.
@@ -458,7 +450,7 @@ Android app has no analytics.
    - Don't add another page-view tag: the Google tag and enhanced measurement already
      count page views.
    - Click **Submit** to publish the container.
-3. **Vercel**: add `GTM_ID=GTM-…` (Production) and redeploy. `scripts/vercel-build.sh`
+3. **Cloudflare**: add `GTM_ID=GTM-…` to the Worker's build variables and redeploy. `scripts/build-web.sh`
    writes it into the app page (published as `app.html`) and refuses IDs that don't look like `GTM-…`.
 4. **Check it**: open the shop, accept cookies, and look at GA4 → Reports → Realtime,
    or use Tag Manager's *Preview* mode.
@@ -491,7 +483,7 @@ With Gmail:
 1. The Gmail account needs **2-Step Verification**. Then, in
    [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords),
    create an **app password**. Supabase Auth's custom SMTP can use the same one.
-2. In Vercel (Production) and your local `.env`, set:
+2. In your local `.env` (Workers can't send SMTP), set:
    - `SMTP_HOST=smtp.gmail.com`
    - `SMTP_PORT=465`
    - `SMTP_USER=` the Gmail address
@@ -521,7 +513,7 @@ The shop is a Flutter app drawn on a canvas, so on its own every URL would be th
 same empty page for Google and for link previews. The API fills in the public pages
 instead ([`server/services/seo.ts`](server/services/seo.ts)):
 
-- `vercel.json` sends `/`, `/c/:slug` and `/product/:slug` to the API. It answers with
+- The Worker sends `/`, `/c/:slug` and `/product/:slug` to the API. It answers with
   the app page plus that page's title, description, canonical URL, Open Graph tags
   (photo and price in WhatsApp or Instagram previews) and schema.org data (product,
   price, breadcrumbs).
@@ -533,10 +525,13 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
 - `/robots.txt` keeps crawlers out of the admin, cart, checkout and account pages and
   points to `/sitemap.xml`, built from the catalog. Each URL has its last change date (`<lastmod>`): a product's own; a category's own or that of any product it shows (its sub-categories' too); the home page's, the newest of all, so Google knows what to read again. Preview deployments answer
   `Disallow: /`.
-- The pages are cached by Vercel for 5 minutes, so catalog changes reach them within
-  that time.
-- `scripts/vercel-build.sh` publishes the app page as `app.html`. Vercel would serve a
-  real `index.html` for `/` before any rewrite.
+- The pages are cached by Cloudflare for 5 minutes, so catalog changes reach them
+  within that time.
+- `scripts/build-web.sh` publishes the app page as `app.html`, not `index.html`, so
+  `/` reaches the Worker instead of a static file.
+- `/preguntas-frecuentes` ([`server/services/faq.ts`](server/services/faq.ts)) answers
+  the usual questions with FAQPage data; shipping answers come from the shop settings.
+  `/llms.txt` describes the shop for AI assistants.
 
 After deploying, add the site in
 [Google Search Console](https://search.google.com/search-console) and submit

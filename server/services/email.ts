@@ -8,7 +8,7 @@ import type { Transporter } from 'nodemailer';
 //      EMAIL_FROM      required, an address on a domain verified in Resend,
 //                      e.g. Doña Galleta <pedidos@xn--doagalleta-u9a.es>
 //
-// 2. Plain SMTP, on Node only (Vercel, local): today the shop's Gmail account
+// 2. Plain SMTP, on Node only (the local dev server; Workers can't): the shop's Gmail account
 //    (an app password, the same one Supabase Auth uses for its own emails).
 //      SMTP_HOST      smtp.gmail.com
 //      SMTP_PORT      465 (TLS) or 587 (STARTTLS)

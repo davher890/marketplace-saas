@@ -64,7 +64,7 @@ const base64url = (value: string | ArrayBuffer) =>
 
 /**
  * Signs with the service account's RSA key (RS256). Web Crypto rather than
- * node:crypto so the same code runs on Node (Vercel) and Cloudflare Workers.
+ * node:crypto so the same code runs on Node (local server) and Cloudflare Workers.
  */
 async function signRs256(data: string, privateKeyPem: string): Promise<ArrayBuffer> {
   const der = Buffer.from(privateKeyPem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''), 'base64');

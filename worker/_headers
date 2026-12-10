@@ -1,6 +1,6 @@
 # Security headers for the static files on Cloudflare (copied into the build by
 # scripts/cloudflare-build.sh). Keep in sync with SECURITY_HEADERS in
-# worker/index.ts and with vercel.json (a test checks the first).
+# worker/index.ts (a test checks it).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

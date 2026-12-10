@@ -5,13 +5,13 @@ import 'package:flutter/foundation.dart';
 class Env {
   const Env._();
 
-  /// Base URL of the Vercel API (e.g. `https://dona-galleta.vercel.app`).
+  /// Base URL of the API (e.g. `https://shop.xn--doagalleta-u9a.es`).
   /// Leave empty on web to use the same origin the app is served from.
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   /// Page of the deployed website, e.g. `privacidad.html`: this same site on
   /// web, the site behind [apiBaseUrl] elsewhere (the API and the web app are
-  /// one Vercel deployment).
+  /// one Cloudflare Worker).
   static Uri sitePage(String path) => apiBaseUrl.isEmpty
       ? Uri.base.resolve('/$path')
       : Uri.parse('$apiBaseUrl/$path');
