@@ -43,8 +43,11 @@ final _product = {
 void main() {
   late List<Map<String, dynamic>> saved;
 
-  Future<void> pumpEditor(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 4000);
+  Future<void> pumpEditor(
+    WidgetTester tester, {
+    Size size = const Size(1200, 4000),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     saved = [];
@@ -90,6 +93,22 @@ void main() {
     await tester.pumpAndSettle();
     return (saved.single['variants'] as List).cast<Map<String, dynamic>>();
   }
+
+  testWidgets('the save button is in view without scrolling, on a phone', (
+    tester,
+  ) async {
+    await pumpEditor(tester, size: const Size(390, 844));
+    final button = find.text('Guardar cambios');
+    expect(button, findsOneWidget);
+    final rect = tester.getRect(button);
+    expect(rect.bottom, lessThanOrEqualTo(844));
+    expect(rect.top, greaterThan(700)); // pinned at the bottom edge
+
+    // Saves straight away, with the rest of the form scrolled out of sight.
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(saved, hasLength(1));
+  });
 
   testWidgets('adding an option creates every combination', (tester) async {
     await pumpEditor(tester);
