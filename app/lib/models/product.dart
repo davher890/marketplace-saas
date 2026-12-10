@@ -27,6 +27,7 @@ class Product {
     this.description,
     this.isCustomizable = false,
     this.customizationLabel,
+    this.seoTitle,
     this.choiceFields = const [],
     this.isActive = true,
     this.isFeatured = false,
@@ -50,6 +51,9 @@ class Product {
   final int basePriceCents;
   final bool isCustomizable;
   final String? customizationLabel;
+
+  /// The page's title in Google (and the browser tab); null means [name].
+  final String? seoTitle;
 
   /// Lists the customer picks one value from before adding to the cart.
   final List<ChoiceField> choiceFields;
@@ -146,6 +150,7 @@ class Product {
       basePriceCents: json['base_price_cents'] as int,
       isCustomizable: json['is_customizable'] as bool? ?? false,
       customizationLabel: json['customization_label'] as String?,
+      seoTitle: json['seo_title'] as String?,
       choiceFields: (json['choice_fields'] as List? ?? [])
           .map((e) => ChoiceField.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -169,6 +174,7 @@ class Product {
     'base_price_cents': basePriceCents,
     'is_customizable': isCustomizable,
     'customization_label': customizationLabel,
+    'seo_title': seoTitle,
     'choice_fields': [for (final field in choiceFields) field.toJson()],
     'is_active': isActive,
     'is_featured': isFeatured,

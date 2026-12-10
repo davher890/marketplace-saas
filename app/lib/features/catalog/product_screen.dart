@@ -34,7 +34,7 @@ class ProductScreen extends ConsumerWidget {
                 ),
               )
             : PageTitle(
-                name: product.name,
+                name: product.seoTitle ?? product.name,
                 child: _ProductDetail(product: product),
               ),
       ),

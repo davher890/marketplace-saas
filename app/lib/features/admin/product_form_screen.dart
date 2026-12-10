@@ -75,6 +75,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
   late final _name = TextEditingController(text: _p?.name ?? '');
   late final _slug = TextEditingController(text: _p?.slug ?? '');
   late final _description = TextEditingController(text: _p?.description ?? '');
+  late final _seoTitle = TextEditingController(text: _p?.seoTitle ?? '');
   late final _price = TextEditingController(
     text: _p == null ? '' : centsToInput(_p.basePriceCents),
   );
@@ -140,6 +141,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
       _name,
       _slug,
       _description,
+      _seoTitle,
       _price,
       _cost,
       _customizationLabel,
@@ -261,6 +263,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
       description: _description.text.trim().isEmpty
           ? null
           : _description.text.trim(),
+      seoTitle: _seoTitle.text.trim().isEmpty ? null : _seoTitle.text.trim(),
       basePriceCents: parseCents(_price.text)!,
       isCustomizable: _isCustomizable,
       customizationLabel:
@@ -542,9 +545,15 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
                 onSupplier: (id) => setState(() => _supplierId = id),
                 onBoxSize: (size) => setState(() => _boxSize = size),
               ),
-              RichTextField(
-                controller: _description,
-                labelText: 'Descripción',
+              RichTextField(controller: _description, labelText: 'Descripción'),
+              TextFormField(
+                controller: _seoTitle,
+                decoration: const InputDecoration(
+                  labelText: 'Título para Google',
+                  hintText: 'p. ej. Marcapáginas personalizado con nombre',
+                  helperText: 'Opcional. Si lo dejas vacío, se usa el nombre',
+                ),
+                maxLength: 70,
               ),
               SwitchListTile(
                 title: const Text('Visible en la tienda'),
