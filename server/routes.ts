@@ -55,6 +55,10 @@ export const router = new Router()
   .get('/api/seo/product/:slug', async ({ request, params }) =>
     seo.pageResponse(request, `/product/${params.slug}`, seo.loadProduct(params.slug)),
   )
+  // Addresses neither the app nor the API knows (see worker/index.ts).
+  .get('/api/seo/not-found', async ({ request }) =>
+    seo.pageResponse(request, new URL(request.url).searchParams.get('path') ?? '/', seo.loadNotFound),
+  )
   .get('/api/seo/robots.txt', async ({ request }) => seo.robotsResponse(request))
   .get('/api/seo/sitemap.xml', async ({ request }) => seo.sitemapResponse(request))
 

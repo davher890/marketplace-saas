@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { apiPath, SECURITY_HEADERS } from './index';
+import { apiPath, isAppRoute, SECURITY_HEADERS } from './index';
 
 test('apiPath sends the same URLs to the API as vercel.json', () => {
   assert.equal(apiPath('/api/catalog/products'), 'catalog/products');
@@ -35,4 +35,13 @@ test('worker/_headers has the same security headers as the Worker', () => {
       }),
   );
   assert.deepEqual(headers, SECURITY_HEADERS);
+});
+
+test('isAppRoute: app pages are served as the app, anything else is a 404', () => {
+  for (const path of ['/', '/cart', '/cart/', '/checkout', '/login', '/buscar', '/orders', '/orders/abc', '/admin', '/admin/products/new']) {
+    assert.ok(isAppRoute(path), path);
+  }
+  for (const path of ['/blog', '/about', '/no-existe', '/c/bolsos/extra', '/orders/a/b', '/index.html', '/administrador']) {
+    assert.ok(!isAppRoute(path), path);
+  }
 });

@@ -34,6 +34,20 @@ export function apiPath(pathname: string): string | null {
   return null;
 }
 
+/**
+ * Whether the Flutter app has a page at [pathname] (app/lib/core/router.dart):
+ * served as the app. Any other address that isn't a file gets a 404 page,
+ * so search engines don't index made-up URLs as copies of the shop.
+ */
+export function isAppRoute(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  return (
+    ['/', '/buscar', '/cart', '/checkout', '/login', '/reset-password', '/profile', '/orders', '/admin'].includes(path) ||
+    /^\/(c|product|orders)\/[^/]+$/.test(path) ||
+    path.startsWith('/admin/')
+  );
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = apiPath(url.pathname);
@@ -43,8 +57,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     return handle(new Request(url, request));
   }
 
-  // e.g. /c/bolsos/extra: a file if there is one, or else the app.
-  return env.ASSETS.fetch(request);
+  // Static files are served before the Worker runs; here only addresses
+  // that are not a file (wrangler.jsonc → not_found_handling: none).
+  if (request.method !== 'GET' && request.method !== 'HEAD') return env.ASSETS.fetch(request);
+  if (isAppRoute(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/app.html', url), request));
+  const notFound = new URL('/api', url);
+  notFound.searchParams.set('__path', 'seo/not-found');
+  notFound.searchParams.set('path', url.pathname);
+  return handle(new Request(notFound, request));
 }
 
 export default {

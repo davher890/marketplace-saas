@@ -11,6 +11,7 @@ import {
   pageResponse,
   productPage,
   renderPage,
+  shippingDetails,
   robotsTxt,
   sitemapXml,
   summary,
@@ -270,4 +271,27 @@ test('indexable: Vercel production, or the SITE_URL host anywhere else', (t) => 
   assert.equal(indexable(new Request('https://www.example.es/robots.txt')), false);
   process.env.VERCEL_ENV = 'production';
   assert.equal(indexable(new Request('https://shop.example.es/robots.txt')), true);
+});
+
+const SETTINGS = {
+  contact_email: 'hola@example.es',
+  contact_phone: '600 000 000',
+  shipping_flat_cents: 495,
+  free_shipping_threshold_cents: 5000,
+};
+
+test('home page Store has contact details, Spain and the Instagram profile', () => {
+  const store = (homePage(SITE, categories, [product()], SETTINGS).jsonLd as any[])[0];
+  assert.equal(store.email, 'hola@example.es');
+  assert.equal(store.telephone, '600 000 000');
+  assert.deepEqual(store.areaServed, { '@type': 'Country', name: 'ES' });
+  assert.deepEqual(store.sameAs, ['https://www.instagram.com/dona_galleta/']);
+});
+
+test('shipping in the offer: flat rate, free from the threshold', () => {
+  assert.equal((shippingDetails(SETTINGS, 1000) as any).shippingRate.value, '4.95');
+  assert.equal((shippingDetails(SETTINGS, 5000) as any).shippingRate.value, '0.00');
+  assert.equal((shippingDetails({ ...SETTINGS, free_shipping_threshold_cents: null }, 9999) as any).shippingRate.value, '4.95');
+  const offers = (productPage(SITE, product(), categories, SETTINGS).jsonLd as any[])[0].offers;
+  assert.equal(offers.shippingDetails.shippingDestination.addressCountry, 'ES');
 });

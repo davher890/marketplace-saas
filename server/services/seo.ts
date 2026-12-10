@@ -1,6 +1,7 @@
 import { HttpError } from '../http';
 import { getProductBySlug, listCategories, listProducts } from './catalog';
 import { plainText, richTextHtml } from './richText';
+import { getSettings, type ShopSettings } from './settings';
 
 /**
  * HTML for search engines and link previews. The shop is a Flutter app that
@@ -20,6 +21,8 @@ import { plainText, richTextHtml } from './richText';
  */
 
 export const SHOP_NAME = 'Doña Galleta';
+/** The shop's profiles elsewhere: they tie the site to the brand for search engines. */
+const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
 const TAGLINE = 'Regalos personalizados hechos a mano';
 const HOME_DESCRIPTION =
   'Regalos personalizados hechos a mano: detalles con nombre para cumpleaños, comuniones, Navidad y el cole. Envíos a toda España.';
@@ -37,6 +40,12 @@ type Category = {
   /** Last change to the category itself (name, description...). */
   updated_at?: string;
 };
+
+/** What the structured data needs from the shop settings. */
+export type SeoSettings = Pick<
+  ShopSettings,
+  'contact_email' | 'contact_phone' | 'shipping_flat_cents' | 'free_shipping_threshold_cents'
+>;
 
 /** `stock` null: made to order, never sold out. */
 type Variant = { name: string; price_cents: number | null; is_active: boolean; position: number; stock?: number | null };
@@ -163,7 +172,7 @@ function breadcrumbs(site: string, steps: { name: string; path: string }[]): obj
 
 // --- Pages ----------------------------------------------------------------------
 
-export function homePage(site: string, categories: Category[], products: SeoProduct[]): Page {
+export function homePage(site: string, categories: Category[], products: SeoProduct[], settings?: SeoSettings): Page {
   const visible = visibleCategories(categories);
   const top = visible.filter((c) => !c.parent_id);
   return {
@@ -181,6 +190,12 @@ export function homePage(site: string, categories: Category[], products: SeoProd
         url: `${site}/`,
         logo: `${site}/icons/Icon-512.png`,
         image: `${site}/icons/Icon-512.png`,
+        email: settings?.contact_email || undefined,
+        telephone: settings?.contact_phone || undefined,
+        // Online shop shipping to all of Spain.
+        areaServed: { '@type': 'Country', name: 'ES' },
+        currenciesAccepted: 'EUR',
+        sameAs: SOCIAL_PROFILES,
       },
       { '@context': 'https://schema.org', '@type': 'WebSite', name: SHOP_NAME, url: `${site}/` },
     ],
@@ -233,7 +248,21 @@ export function categoryPage(site: string, category: Category, categories: Categ
   };
 }
 
-export function productPage(site: string, product: SeoProduct, categories: Category[]): Page {
+/**
+ * Shipping to Spain for an offer from [lowCents]: free above the threshold,
+ * otherwise the flat rate (the Madrid rate is only cheaper, so not shown).
+ */
+export function shippingDetails(settings: SeoSettings, lowCents: number): object {
+  const threshold = settings.free_shipping_threshold_cents;
+  const cost = threshold !== null && lowCents >= threshold ? 0 : settings.shipping_flat_cents;
+  return {
+    '@type': 'OfferShippingDetails',
+    shippingRate: { '@type': 'MonetaryAmount', value: plainPrice(cost), currency: 'EUR' },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'ES' },
+  };
+}
+
+export function productPage(site: string, product: SeoProduct, categories: Category[], settings?: SeoSettings): Page {
   const variants = product.product_variants.filter((v) => v.is_active);
   const { low, high, count } = priceRange(product);
   const images = product.product_images.map((i) => i.url);
@@ -247,6 +276,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
     availability: soldOut(product) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
     itemCondition: 'https://schema.org/NewCondition',
     url,
+    shippingDetails: settings ? shippingDetails(settings, low) : undefined,
   };
   const productLd = {
     '@context': 'https://schema.org',
@@ -484,8 +514,12 @@ export async function pageResponse(request: Request, path: string, load: (site: 
 }
 
 export const loadHome = async (site: string) => {
-  const [categories, products] = await Promise.all([listCategories(), listProducts({ sort: 'name' })]);
-  return homePage(site, categories as Category[], products as unknown as SeoProduct[]);
+  const [categories, products, settings] = await Promise.all([
+    listCategories(),
+    listProducts({ sort: 'name' }),
+    getSettings(),
+  ]);
+  return homePage(site, categories as Category[], products as unknown as SeoProduct[], settings);
 };
 
 export const loadCategory = (slug: string) => async (site: string) => {
@@ -498,8 +532,13 @@ export const loadCategory = (slug: string) => async (site: string) => {
 };
 
 export const loadProduct = (slug: string) => async (site: string) => {
-  const [product, categories] = await Promise.all([getProductBySlug(slug), listCategories()]);
-  return productPage(site, product as unknown as SeoProduct, categories as Category[]);
+  const [product, categories, settings] = await Promise.all([getProductBySlug(slug), listCategories(), getSettings()]);
+  return productPage(site, product as unknown as SeoProduct, categories as Category[], settings);
+};
+
+/** Any other address the shop doesn't have: the 404 page. */
+export const loadNotFound = async (): Promise<Page> => {
+  throw new HttpError(404, 'Page not found');
 };
 
 /**
