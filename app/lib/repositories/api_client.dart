@@ -29,7 +29,7 @@ abstract class TokenSource {
   Future<String?> refreshedAccessToken();
 }
 
-/// Client for the Vercel API (`/api/*`), where all the business logic lives.
+/// Client for the shop's API (`/api/*`), where all the business logic lives.
 /// Sends the session's access token so the API knows who is calling.
 class ApiClient {
   ApiClient({this._tokens, http.Client? httpClient, String? baseUrl})

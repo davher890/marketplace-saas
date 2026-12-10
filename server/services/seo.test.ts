@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { faqJsonLd, faqPage, faqs } from './faq';
+
 import {
   categoryPage,
   escapeHtml,
@@ -10,6 +12,8 @@ import {
   notFoundPage,
   pageResponse,
   productPage,
+  contactHtml,
+  llmsTxt,
   renderPage,
   shippingDetails,
   robotsTxt,
@@ -232,51 +236,46 @@ test('sitemap: a category lastmod is its own change or its products', () => {
   assert.match(sitemapXml(SITE, categories, []), /\/c\/navidad<\/loc><\/url>/);
 });
 
-test('pageResponse: never serves a login page as the app, forwards the Vercel cookie', async (t) => {
-  const seen: Headers[] = [];
-  let reply = () => new Response('<html>Log in to Vercel</html>', { status: 200 });
+test('pageResponse: never serves another page or a redirect as the app', async (t) => {
+  let reply = () => new Response('<html>Log in</html>', { status: 200 });
   t.mock.method(globalThis, 'fetch', async (_url: unknown, init: RequestInit) => {
-    seen.push(new Headers(init.headers));
     assert.equal(init.redirect, 'manual');
     return reply();
   });
-  const request = new Request('https://preview.example/api?__path=seo/home', { headers: { cookie: '_vercel_jwt=abc' } });
+  const request = new Request('https://preview.example/api?__path=seo/home');
   const page = async () => notFoundPage('/x');
 
-  // Vercel's login page (or its redirect) is refused, and not kept.
+  // A login page (or a redirect to one) is refused, and not kept.
   assert.equal((await pageResponse(request, '/x', page)).status, 503);
-  reply = () => new Response(null, { status: 307, headers: { location: 'https://vercel.com/sso-api' } });
+  reply = () => new Response(null, { status: 307, headers: { location: 'https://example.com/login' } });
   assert.equal((await pageResponse(request, '/x', page)).status, 503);
 
   reply = () => new Response(SHELL, { status: 200 });
   const response = await pageResponse(request, '/x', page);
   assert.equal(response.status, 404);
   assert.match(await response.text(), /Página no encontrada/);
-  assert.equal(seen.at(-1)?.get('cookie'), '_vercel_jwt=abc');
 });
 
-test('indexable: Vercel production, or the SITE_URL host anywhere else', (t) => {
-  const saved = { VERCEL_ENV: process.env.VERCEL_ENV, SITE_URL: process.env.SITE_URL };
+test('indexable: only the SITE_URL host', (t) => {
+  const saved = { SITE_URL: process.env.SITE_URL };
   t.after(() => {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   });
-  delete process.env.VERCEL_ENV;
   process.env.SITE_URL = 'https://www.example.es';
   assert.equal(indexable(new Request('https://www.example.es/robots.txt')), true);
   assert.equal(indexable(new Request('https://dona-galleta.acme.workers.dev/robots.txt')), false);
   delete process.env.SITE_URL;
   assert.equal(indexable(new Request('https://www.example.es/robots.txt')), false);
-  process.env.VERCEL_ENV = 'production';
-  assert.equal(indexable(new Request('https://shop.example.es/robots.txt')), true);
 });
 
 const SETTINGS = {
   contact_email: 'hola@example.es',
   contact_phone: '600 000 000',
   shipping_flat_cents: 495,
+  shipping_madrid_cents: null,
   free_shipping_threshold_cents: 5000,
 };
 
@@ -294,4 +293,52 @@ test('shipping in the offer: flat rate, free from the threshold', () => {
   assert.equal((shippingDetails({ ...SETTINGS, free_shipping_threshold_cents: null }, 9999) as any).shippingRate.value, '4.95');
   const offers = (productPage(SITE, product(), categories, SETTINGS).jsonLd as any[])[0].offers;
   assert.equal(offers.shippingDetails.shippingDestination.addressCountry, 'ES');
+});
+
+const FULL_SETTINGS = { ...SETTINGS, shipping_madrid_cents: 500 };
+
+test('home page has a keyword H1, its own text and three questions', () => {
+  const page = homePage(SITE, categories, [product()], FULL_SETTINGS);
+  assert.match(page.body, /^<h1>Regalos personalizados hechos a mano<\/h1>/);
+  assert.equal(page.body.match(/<h3>/g)?.length, 3);
+  assert.match(page.body, /href="\/preguntas-frecuentes"/);
+});
+
+test('FAQ answers follow the shipping settings', () => {
+  const shipping = faqs(FULL_SETTINGS).find((f) => f.question === '¿Cuánto cuesta el envío?')!;
+  assert.match(shipping.text, /5,00\s€ a la provincia de Madrid y 4,95\s€ al resto de España/);
+  assert.match(shipping.text, /A partir de 50,00\s€/);
+  const noMadrid = faqs({ ...FULL_SETTINGS, shipping_madrid_cents: null, free_shipping_threshold_cents: null });
+  assert.equal(
+    noMadrid.find((f) => f.question === '¿Cuánto cuesta el envío?')!.text,
+    'El envío cuesta 4,95\u00a0€ a cualquier punto de España.',
+  );
+});
+
+test('FAQ page: FAQPage JSON-LD matching the visible questions, canonical, lang', () => {
+  const html = faqPage(SITE, FULL_SETTINGS);
+  assert.match(html, /<html lang="es">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/www\.example\.es\/preguntas-frecuentes">/);
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
+  assert.equal(ld['@type'], 'FAQPage');
+  assert.equal(ld.mainEntity.length, faqs(FULL_SETTINGS).length);
+  for (const q of ld.mainEntity) assert.ok(html.includes(`<h2>${q.name}</h2>`), q.name);
+  assert.match(html, /mailto:hola@example\.es/);
+  assert.deepEqual(faqJsonLd([]), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] });
+});
+
+test('every page gets the contact footer; the sitemap lists the FAQ', () => {
+  const html = renderPage(SHELL, productPage(SITE, product(), categories), SITE, SETTINGS);
+  assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*instagram\.com\/dona_galleta/s);
+  assert.doesNotMatch(contactHtml({ contact_email: null, contact_phone: null }), /mailto|tel:/);
+  assert.match(sitemapXml(SITE, categories, []), /<loc>https:\/\/www\.example\.es\/preguntas-frecuentes<\/loc>/);
+});
+
+test('llms.txt describes the shop and links categories and the FAQ', () => {
+  const text = llmsTxt(SITE, categories, FULL_SETTINGS);
+  assert.match(text, /^# Doña Galleta\n\n> /);
+  assert.match(text, /- \[Navidad\]\(https:\/\/www\.example\.es\/c\/navidad\)/);
+  assert.match(text, /\[Preguntas frecuentes\]\(https:\/\/www\.example\.es\/preguntas-frecuentes\)/);
+  assert.match(text, /Contacto: hola@example\.es · 600 000 000/);
+  assert.doesNotMatch(text, /huerfana/);
 });

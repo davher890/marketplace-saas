@@ -261,7 +261,7 @@ export function orderReceivedEmail(order: OrderDetails) {
 /**
  * Tells the shop and the admins (see [newOrderRecipients]) and the customer
  * about a new order. Awaited by the checkout route, so it finishes before
- * Vercel freezes the function.
+ * the response is sent.
  */
 export async function sendNewOrderEmails(order: Order): Promise<void> {
   try {

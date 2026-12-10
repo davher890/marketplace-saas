@@ -1,7 +1,6 @@
 // Cloudflare Worker serving the API and the pages for search engines; the
 // Flutter app's files are served by Cloudflare directly (wrangler.jsonc →
-// assets). Together they do what vercel.json does on Vercel: the same rewrites
-// to the API and the same security headers.
+// assets), with the same security headers (worker/_headers).
 import { handle } from '../server/handler';
 import { setAppShellSource } from '../server/services/seo';
 
@@ -10,7 +9,7 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-/** Keep in sync with worker/_headers (static files) and vercel.json. */
+/** Keep in sync with worker/_headers (static files). */
 export const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -22,8 +21,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
 
 /**
  * The API path a request goes to (wrangler.jsonc → run_worker_first must
- * send these URLs to the Worker), as `__path` (what vercel.json's rewrites
- * pass), or null for the app's static files.
+ * send these URLs to the Worker), as `__path` (read by server/handler.ts),
+ * or null for the app's static files.
  */
 export function apiPath(pathname: string): string | null {
   if (pathname === '/api' || pathname.startsWith('/api/')) return pathname.slice('/api/'.length);
@@ -31,6 +30,8 @@ export function apiPath(pathname: string): string | null {
   const page = /^\/(c|product)\/([^/]+)\/?$/.exec(pathname);
   if (page) return `seo/${page[1]}/${page[2]}`;
   if (pathname === '/robots.txt' || pathname === '/sitemap.xml') return `seo${pathname}`;
+  if (pathname === '/llms.txt') return 'seo/llms.txt';
+  if (pathname === '/preguntas-frecuentes') return 'seo/faq';
   return null;
 }
 

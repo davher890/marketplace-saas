@@ -292,8 +292,13 @@ class _Footer extends ConsumerWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Legal', style: heading),
+          Text('Información', style: heading),
           const SizedBox(height: 8),
+          _FooterLink(
+            'Preguntas frecuentes',
+            onTap: () => launchUrl(Env.sitePage('preguntas-frecuentes')),
+          ),
+          const SizedBox(height: 4),
           _FooterLink(
             'Política de privacidad',
             onTap: () => launchUrl(Env.sitePage('privacidad.html')),

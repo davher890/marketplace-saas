@@ -46,8 +46,7 @@ export const router = new Router()
   .get('/api/settings', async () => settings.getSettings())
 
   // --- Shop pages for search engines (see services/seo.ts) -----------------
-  // `vercel.json` rewrites /, /c/:slug, /product/:slug, /robots.txt and
-  // /sitemap.xml to these.
+  // The Worker (worker/index.ts → apiPath) sends the shop's page URLs here.
   .get('/api/seo/home', async ({ request }) => seo.pageResponse(request, '/', seo.loadHome))
   .get('/api/seo/c/:slug', async ({ request, params }) =>
     seo.pageResponse(request, `/c/${params.slug}`, seo.loadCategory(params.slug)),
@@ -59,6 +58,8 @@ export const router = new Router()
   .get('/api/seo/not-found', async ({ request }) =>
     seo.pageResponse(request, new URL(request.url).searchParams.get('path') ?? '/', seo.loadNotFound),
   )
+  .get('/api/seo/faq', async ({ request }) => seo.faqResponse(request))
+  .get('/api/seo/llms.txt', async ({ request }) => seo.llmsResponse(request))
   .get('/api/seo/robots.txt', async ({ request }) => seo.robotsResponse(request))
   .get('/api/seo/sitemap.xml', async ({ request }) => seo.sitemapResponse(request))
 
@@ -111,7 +112,7 @@ export const router = new Router()
   .post('/api/checkout', async ({ request }) => {
     const user = await requireUser(request);
     const order = await orders.placeOrder(user, await readBody(request, orders.checkoutSchema));
-    // Awaited because Vercel may freeze the function once it responds. They
+    // Awaited so the work isn't cut off once the response is sent. They
     // never throw, so a failed notification or email doesn't fail the checkout.
     await Promise.all([push.notifyAdminsOfOrder(order), orderEmails.sendNewOrderEmails(order)]);
     return new Reply({ order }, 201);

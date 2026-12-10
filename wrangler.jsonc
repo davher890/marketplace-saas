@@ -1,4 +1,4 @@
-// Cloudflare Workers deployment (the alternative to vercel.json).
+// Cloudflare Workers deployment: the whole site (API, pages for search engines, app).
 // scripts/cloudflare-build.sh builds the Flutter app into app/build/web.
 // The Worker (worker/index.ts) answers "/", the category and product pages,
 // the sitemap, robots.txt and the API; everything else is a static file served
@@ -32,7 +32,7 @@
     "directory": "./app/build/web",
     "binding": "ASSETS",
     // Keep in sync with apiPath() in worker/index.ts.
-    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml"],
+    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/preguntas-frecuentes"],
     // Any other URL without a file goes to the Worker (app route or 404).
     "not_found_handling": "none",
     // Serve /app.html as is (the SEO pages read it), without redirecting to /app.

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import { apiPath, isAppRoute, SECURITY_HEADERS } from './index';
 
-test('apiPath sends the same URLs to the API as vercel.json', () => {
+test('apiPath sends the API and the page URLs to the API', () => {
   assert.equal(apiPath('/api/catalog/products'), 'catalog/products');
   assert.equal(apiPath('/api'), '');
   assert.equal(apiPath('/'), 'seo/home');
@@ -13,6 +13,8 @@ test('apiPath sends the same URLs to the API as vercel.json', () => {
   assert.equal(apiPath('/product/bolso-azul'), 'seo/product/bolso-azul');
   assert.equal(apiPath('/robots.txt'), 'seo/robots.txt');
   assert.equal(apiPath('/sitemap.xml'), 'seo/sitemap.xml');
+  assert.equal(apiPath('/llms.txt'), 'seo/llms.txt');
+  assert.equal(apiPath('/preguntas-frecuentes'), 'seo/faq');
 });
 
 test('apiPath leaves the app files and routes to the static assets', () => {
