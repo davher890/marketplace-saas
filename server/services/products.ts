@@ -116,6 +116,13 @@ export const productSchema = z.object({
     .transform((value) => (value ? sanitizeRichText(value) : ''))
     .pipe(z.string().max(5000))
     .transform((value) => value || null),
+  /** The page's title in Google; empty means the name. */
+  seo_title: z
+    .string()
+    .trim()
+    .max(70)
+    .nullish()
+    .transform((value) => value || null),
   base_price_cents: cents,
   is_customizable: z.boolean().default(false),
   customization_label: optionalText(80),

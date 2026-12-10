@@ -93,3 +93,12 @@ test('categorySchema: description sanitized like products, optional title for Go
 test('search ignores the formatting marks', () => {
   assert.equal(searchScore({ name: 'Taza', description: 'Con nombre en **ro**jo' }, 'rojo'), 1);
 });
+
+test('product title for Google: trimmed, empty is null, at most 70 characters', async () => {
+  const { productSchema } = await import('./products');
+  const base = { name: 'Marcapáginas', slug: 'marcapaginas', base_price_cents: 300, variants: [{ name: 'Default', price_cents: null }] };
+  assert.equal(productSchema.parse({ ...base, seo_title: ' Marcapáginas con nombre ' }).seo_title, 'Marcapáginas con nombre');
+  assert.equal(productSchema.parse({ ...base, seo_title: '' }).seo_title, null);
+  assert.equal(productSchema.parse(base).seo_title, null);
+  assert.equal(productSchema.safeParse({ ...base, seo_title: 'a'.repeat(71) }).success, false);
+});

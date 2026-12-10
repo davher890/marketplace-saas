@@ -49,10 +49,13 @@ export type SeoSettings = FaqSettings &
 export const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
 
 /** `stock` null: made to order, never sold out. */
-type Variant = { name: string; price_cents: number | null; is_active: boolean; position: number; stock?: number | null };
+type Variant = { name: string; sku?: string | null; price_cents: number | null; is_active: boolean; position: number; stock?: number | null };
 
 export type SeoProduct = {
+  id?: string;
   name: string;
+  /** The page's title in Google, instead of the name. */
+  seo_title?: string | null;
   slug: string;
   /** May carry formatting (`**negrita**`, `*cursiva*`, `__subrayado__`, see `richText.ts`). */
   description: string | null;
@@ -295,6 +298,9 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
     description: summary(plainText(product.description), 5000) || undefined,
     image: images.length ? images : undefined,
     url,
+    // The variant's own code when there is just one, or else the product's id,
+    // which never changes (Google asks for a merchant identifier).
+    sku: (variants.length === 1 && variants[0].sku?.trim()) || product.id || undefined,
     brand: { '@type': 'Brand', name: SHOP_NAME },
     offers:
       low === high
@@ -304,7 +310,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
 
   return {
     status: 200,
-    title: `${product.name} · ${SHOP_NAME}`,
+    title: `${product.seo_title?.trim() || product.name} · ${SHOP_NAME}`,
     description: summary(plainText(product.description)) || `${product.name}, hecho a mano en ${SHOP_NAME}.`,
     path: productPath(product.slug),
     image: images[0],

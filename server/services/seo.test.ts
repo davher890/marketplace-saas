@@ -342,3 +342,15 @@ test('llms.txt describes the shop and links categories and the FAQ', () => {
   assert.match(text, /Contacto: hola@example\.es · 600 000 000/);
   assert.doesNotMatch(text, /huerfana/);
 });
+
+test('product title for Google and SKU', () => {
+  const variant = { name: 'Default', price_cents: null, is_active: true, position: 0 };
+  const titled = productPage(SITE, product({ id: 'p-1', seo_title: ' Lápices personalizados con nombre ' }), categories);
+  assert.equal(titled.title, 'Lápices personalizados con nombre · Doña Galleta');
+  assert.equal(productPage(SITE, product({ seo_title: '' }), categories).title, 'Lápices con nombre · Doña Galleta');
+  const sku = (over: Partial<SeoProduct>) => (productPage(SITE, product(over), categories).jsonLd as any[])[0].sku;
+  // One variant with a code: that code; otherwise the product's id.
+  assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: 'LAP-01' }] }), 'LAP-01');
+  assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: ' ' }] }), 'p-1');
+  assert.equal(sku({ id: 'p-1', product_variants: [{ ...variant, sku: 'A' }, { ...variant, sku: 'B', position: 1 }] }), 'p-1');
+});
