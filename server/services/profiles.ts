@@ -10,6 +10,8 @@ export interface Profile {
   email: string | null;
   full_name: string | null;
   phone: string | null;
+  /** YYYY-MM-DD, for birthday treats. */
+  birth_date: string | null;
   role: 'customer' | 'admin';
   is_admin: boolean;
 }
@@ -25,7 +27,7 @@ export async function getOrCreateProfile(user: AuthUser): Promise<Profile> {
   check(error);
 
   const row = unwrap(
-    await user.db.from('profiles').select('id, full_name, phone, role').eq('id', user.id).single(),
+    await user.db.from('profiles').select('id, full_name, phone, birth_date, role').eq('id', user.id).single(),
   ) as Omit<Profile, 'email' | 'is_admin'>;
   return { ...row, email: user.email, is_admin: row.role === 'admin' };
 }
@@ -41,10 +43,19 @@ const phoneSchema = z
     return /^\+?[0-9 ()-]+$/.test(phone) && digits >= 6 && digits <= 15;
   }, 'Invalid phone number');
 
+/** A real date (YYYY-MM-DD) between 1900 and today; empty clears it. */
+const birthDateSchema = z.union([
+  z.literal(''),
+  z.iso
+    .date()
+    .refine((date) => date >= '1900-01-01' && date <= new Date().toISOString().slice(0, 10), 'Invalid birth date'),
+]);
+
 /** The email is the account identity (Supabase Auth) and is not editable here. */
 export const updateProfileSchema = z.object({
   full_name: z.string().trim().max(120).nullable().optional(),
   phone: phoneSchema.nullable().optional(),
+  birth_date: birthDateSchema.nullable().optional(),
 });
 
 /** Customers can edit their contact fields; the role column isn't writable for them. */
@@ -57,6 +68,7 @@ export async function updateProfile(
   const changes: Record<string, string | null> = {};
   if (input.full_name !== undefined) changes.full_name = input.full_name || null;
   if (input.phone !== undefined) changes.phone = input.phone || null;
+  if (input.birth_date !== undefined) changes.birth_date = input.birth_date || null;
 
   if (Object.keys(changes).length > 0) {
     const { error } = await user.db

@@ -10,8 +10,14 @@ class _FakeProfileRepository implements ProfileRepository {
   final calls = <String>[];
 
   @override
-  Future<Profile> updateProfile({String? fullName, String? phone}) async {
-    calls.add('update $fullName|$phone');
+  Future<Profile> updateProfile({
+    String? fullName,
+    String? phone,
+    DateTime? birthDate,
+  }) async {
+    calls.add(
+      'update $fullName|$phone${birthDate == null ? '' : '|${isoDate(birthDate)}'}',
+    );
     return Profile(id: 'u1', isAdmin: false, fullName: fullName, phone: phone);
   }
 
@@ -102,6 +108,42 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['update Ana López|+34 600 123 456']);
+  });
+
+  Future<void> pick(WidgetTester tester, String label, String option) async {
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<int>, label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('birthday: explains the treat, needs day, month and year', (
+    tester,
+  ) async {
+    await pumpProfile(tester);
+    expect(
+      find.textContaining('beneficios o descuentos especiales'),
+      findsOneWidget,
+    );
+
+    await pick(tester, 'Día', '31');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Falta'), findsNWidgets(2)); // month and year
+    expect(repository.calls, isEmpty);
+
+    // February keeps the day within the month: 31 becomes 29.
+    await pick(tester, 'Mes', 'febrero');
+    await pick(tester, 'Año', '2000');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(repository.calls, ['update Ana||2000-02-29']);
+
+    await tester.tap(find.text('Quitar fecha de nacimiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(repository.calls.last, 'update Ana|');
   });
 
   testWidgets('password change needs matching new passwords', (tester) async {

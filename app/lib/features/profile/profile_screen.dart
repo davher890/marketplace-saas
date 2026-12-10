@@ -82,6 +82,7 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.profile.fullName);
   late final _phone = TextEditingController(text: widget.profile.phone);
+  late DateTime? _birthDate = widget.profile.birthDate;
   bool _saving = false;
 
   @override
@@ -100,6 +101,7 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
           .updateProfile(
             fullName: _name.text.trim(),
             phone: _phone.text.trim(),
+            birthDate: _birthDate,
           );
       ref.invalidate(profileProvider);
       if (mounted) showMessage(context, 'Datos guardados.');
@@ -149,6 +151,11 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
               autofillHints: const [AutofillHints.telephoneNumber],
               validator: validatePhone,
               onFieldSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 16),
+            BirthDateField(
+              initial: widget.profile.birthDate,
+              onChanged: (date) => _birthDate = date,
             ),
             const SizedBox(height: 20),
             Align(
@@ -437,6 +444,166 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
           onPressed: _deleting || _password.text.isEmpty ? null : _delete,
           child: const Text('Eliminar'),
         ),
+      ],
+    );
+  }
+}
+
+const _months = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/// Day, month and year of birth (optional), under a note on the birthday
+/// treat. Three lists rather than a calendar: quicker for a date decades back.
+/// Reports a date once all three are chosen, and null while any is missing.
+class BirthDateField extends StatefulWidget {
+  const BirthDateField({super.key, this.initial, required this.onChanged});
+
+  final DateTime? initial;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  State<BirthDateField> createState() => _BirthDateFieldState();
+}
+
+class _BirthDateFieldState extends State<BirthDateField> {
+  late int? _day = widget.initial?.day;
+  late int? _month = widget.initial?.month;
+  late int? _year = widget.initial?.year;
+
+  /// Bumped to rebuild the lists with new values (a form field only reads its
+  /// initial value once): after clearing, and when the month gets shorter.
+  int _generation = 0;
+
+  /// Days in the chosen month (29 for February until a year is chosen).
+  int get _daysInMonth =>
+      _month == null ? 31 : DateUtils.getDaysInMonth(_year ?? 2000, _month!);
+
+  void _update({int? day, int? month, int? year}) {
+    setState(() {
+      _day = day ?? _day;
+      _month = month ?? _month;
+      _year = year ?? _year;
+      if (_day != null && _day! > _daysInMonth) {
+        _day = _daysInMonth;
+        _generation++;
+      }
+    });
+    widget.onChanged(
+      _day != null && _month != null && _year != null
+          ? DateTime(_year!, _month!, _day!)
+          : null,
+    );
+  }
+
+  void _clear() {
+    setState(() {
+      _day = _month = _year = null;
+      _generation++;
+    });
+    widget.onChanged(null);
+  }
+
+  String? _required(int? value) =>
+      value == null && (_day != null || _month != null || _year != null)
+      ? 'Falta'
+      : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final thisYear = DateTime.now().year;
+    final hasValue = _day != null || _month != null || _year != null;
+
+    DropdownButtonFormField<int> list(
+      String label,
+      int? value,
+      List<DropdownMenuItem<int>> items,
+      void Function(int) onSelected,
+    ) => DropdownButtonFormField<int>(
+      key: ValueKey('$label-$_generation-${items.length}'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: items,
+      onChanged: (v) => v == null ? null : onSelected(v),
+      validator: _required,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.mauve.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.mauve.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.cake_outlined, color: AppColors.chocolate),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Dinos cuándo es tu cumpleaños y ese día tendrás '
+                  'beneficios o descuentos especiales.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.chocolate,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 2,
+              child: list('Día', _day, [
+                for (var d = 1; d <= _daysInMonth; d++)
+                  DropdownMenuItem(value: d, child: Text('$d')),
+              ], (d) => _update(day: d)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 4,
+              child: list('Mes', _month, [
+                for (var m = 1; m <= 12; m++)
+                  DropdownMenuItem(value: m, child: Text(_months[m - 1])),
+              ], (m) => _update(month: m)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: list('Año', _year, [
+                for (var y = thisYear; y >= 1900; y--)
+                  DropdownMenuItem(value: y, child: Text('$y')),
+              ], (y) => _update(year: y)),
+            ),
+          ],
+        ),
+        if (hasValue)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _clear,
+              child: const Text('Quitar fecha de nacimiento'),
+            ),
+          ),
       ],
     );
   }

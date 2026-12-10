@@ -12,12 +12,16 @@ class Profile {
     this.email,
     this.fullName,
     this.phone,
+    this.birthDate,
   });
 
   final String id;
   final String? email;
   final String? fullName;
   final String? phone;
+
+  /// Date only (no time), for birthday treats.
+  final DateTime? birthDate;
   final bool isAdmin;
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -25,6 +29,7 @@ class Profile {
     email: json['email'] as String?,
     fullName: json['full_name'] as String?,
     phone: json['phone'] as String?,
+    birthDate: DateTime.tryParse(json['birth_date'] as String? ?? ''),
     isAdmin: json['is_admin'] as bool? ?? false,
   );
 }
@@ -76,10 +81,16 @@ class ProfileRepository {
   final ApiClient _api;
   final AuthController _auth;
 
-  Future<Profile> updateProfile({String? fullName, String? phone}) async {
+  /// A null [birthDate] clears it.
+  Future<Profile> updateProfile({
+    String? fullName,
+    String? phone,
+    DateTime? birthDate,
+  }) async {
     final json = await _api.patch('/api/me', {
       'full_name': fullName,
       'phone': phone,
+      'birth_date': birthDate == null ? '' : isoDate(birthDate),
     });
     return Profile.fromJson(json as Map<String, dynamic>);
   }
@@ -127,3 +138,9 @@ final profileRepositoryProvider = Provider(
     ref.read(authProvider.notifier),
   ),
 );
+
+/// `2001-03-09`: the date part only, as the API stores it.
+String isoDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
