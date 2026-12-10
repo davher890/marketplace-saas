@@ -32,7 +32,7 @@
     "directory": "./app/build/web",
     "binding": "ASSETS",
     // Keep in sync with apiPath() in worker/index.ts.
-    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml"],
+    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/preguntas-frecuentes"],
     // Any other URL without a file goes to the Worker (app route or 404).
     "not_found_handling": "none",
     // Serve /app.html as is (the SEO pages read it), without redirecting to /app.

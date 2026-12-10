@@ -59,6 +59,8 @@ export const router = new Router()
   .get('/api/seo/not-found', async ({ request }) =>
     seo.pageResponse(request, new URL(request.url).searchParams.get('path') ?? '/', seo.loadNotFound),
   )
+  .get('/api/seo/faq', async ({ request }) => seo.faqResponse(request))
+  .get('/api/seo/llms.txt', async ({ request }) => seo.llmsResponse(request))
   .get('/api/seo/robots.txt', async ({ request }) => seo.robotsResponse(request))
   .get('/api/seo/sitemap.xml', async ({ request }) => seo.sitemapResponse(request))
 

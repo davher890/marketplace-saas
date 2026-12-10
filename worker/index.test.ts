@@ -13,6 +13,8 @@ test('apiPath sends the same URLs to the API as vercel.json', () => {
   assert.equal(apiPath('/product/bolso-azul'), 'seo/product/bolso-azul');
   assert.equal(apiPath('/robots.txt'), 'seo/robots.txt');
   assert.equal(apiPath('/sitemap.xml'), 'seo/sitemap.xml');
+  assert.equal(apiPath('/llms.txt'), 'seo/llms.txt');
+  assert.equal(apiPath('/preguntas-frecuentes'), 'seo/faq');
 });
 
 test('apiPath leaves the app files and routes to the static assets', () => {

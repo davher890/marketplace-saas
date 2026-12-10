@@ -31,6 +31,8 @@ export function apiPath(pathname: string): string | null {
   const page = /^\/(c|product)\/([^/]+)\/?$/.exec(pathname);
   if (page) return `seo/${page[1]}/${page[2]}`;
   if (pathname === '/robots.txt' || pathname === '/sitemap.xml') return `seo${pathname}`;
+  if (pathname === '/llms.txt') return 'seo/llms.txt';
+  if (pathname === '/preguntas-frecuentes') return 'seo/faq';
   return null;
 }
 

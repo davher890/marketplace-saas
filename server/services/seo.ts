@@ -1,6 +1,7 @@
 import { HttpError } from '../http';
 import { getProductBySlug, listCategories, listProducts } from './catalog';
 import { plainText, richTextHtml } from './richText';
+import { FAQ_PATH, faqHtml, faqPage, faqs, type FaqSettings } from './faq';
 import { getSettings, type ShopSettings } from './settings';
 
 /**
@@ -21,8 +22,6 @@ import { getSettings, type ShopSettings } from './settings';
  */
 
 export const SHOP_NAME = 'Doña Galleta';
-/** The shop's profiles elsewhere: they tie the site to the brand for search engines. */
-const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
 const TAGLINE = 'Regalos personalizados hechos a mano';
 const HOME_DESCRIPTION =
   'Regalos personalizados hechos a mano: detalles con nombre para cumpleaños, comuniones, Navidad y el cole. Envíos a toda España.';
@@ -42,10 +41,11 @@ type Category = {
 };
 
 /** What the structured data needs from the shop settings. */
-export type SeoSettings = Pick<
-  ShopSettings,
-  'contact_email' | 'contact_phone' | 'shipping_flat_cents' | 'free_shipping_threshold_cents'
->;
+export type SeoSettings = FaqSettings &
+  Pick<ShopSettings, 'contact_email' | 'contact_phone' | 'shipping_flat_cents' | 'free_shipping_threshold_cents'>;
+
+/** The shop's profiles elsewhere: they tie the site to the brand for search engines. */
+export const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
 
 /** `stock` null: made to order, never sold out. */
 type Variant = { name: string; price_cents: number | null; is_active: boolean; position: number; stock?: number | null };
@@ -200,7 +200,16 @@ export function homePage(site: string, categories: Category[], products: SeoProd
       { '@context': 'https://schema.org', '@type': 'WebSite', name: SHOP_NAME, url: `${site}/` },
     ],
     body:
-      `<h1>${SHOP_NAME}</h1><p>${escapeHtml(TAGLINE)}.</p>` +
+      `<h1>${escapeHtml(TAGLINE)}</h1>` +
+      `<p>En ${SHOP_NAME} diseñamos y hacemos a mano regalos personalizados con el nombre, las iniciales o la frase que quieras: ` +
+      'bolas de Navidad, tazas y termos, bolsos bordados, estuches, neceseres y detalles para invitados. ' +
+      'Regalos para cumpleaños, comuniones, bodas, Navidad y para dar las gracias a las profes a final de curso.</p>' +
+      '<p>Cada pieza se hace por encargo: eliges el producto, escribes el nombre o la frase y nosotros lo preparamos. ' +
+      'Enviamos a toda España, o puedes recogerlo en la tienda sin gastos de envío.</p>' +
+      (settings
+        ? `<h2>Preguntas frecuentes</h2>${faqHtml(faqs(settings).slice(0, 3), 'h3')}` +
+          `<p><a href="${FAQ_PATH}">Ver todas las preguntas frecuentes</a></p>`
+        : '') +
       (top.length ? `<h2>Categorías</h2>${categoryLinks(top)}` : '') +
       `<h2>Productos</h2>${productLinks(products)}`,
   };
@@ -342,7 +351,28 @@ const BOX_STYLE =
  * and content. The content sits before Flutter's script and is removed when
  * Flutter shows its first frame.
  */
-export function renderPage(shell: string, page: Page, site: string): string {
+/** How to reach the shop, under every page's content (the app draws its own footer). */
+export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'contact_phone'>): string {
+  const items = [
+    settings.contact_email &&
+      `<a href="mailto:${escapeHtml(settings.contact_email)}">${escapeHtml(settings.contact_email)}</a>`,
+    settings.contact_phone &&
+      `<a href="tel:${escapeHtml(settings.contact_phone.replace(/\s/g, ''))}">${escapeHtml(settings.contact_phone)}</a>`,
+    ...SOCIAL_PROFILES.map((url) => `<a href="${escapeHtml(url)}">Instagram</a>`),
+  ].filter(Boolean);
+  return (
+    `<footer><p><strong>${SHOP_NAME}</strong> · Diseñado y hecho a mano en España.</p>` +
+    `<p>Contacto: ${items.join(' · ')}</p>` +
+    `<p><a href="${FAQ_PATH}">Preguntas frecuentes</a> · <a href="/privacidad.html">Política de privacidad</a></p></footer>`
+  );
+}
+
+export function renderPage(
+  shell: string,
+  page: Page,
+  site: string,
+  contact?: Pick<ShopSettings, 'contact_email' | 'contact_phone'>,
+): string {
   const url = `${site}${page.path}`;
   const image = page.image ? (/^https?:/.test(page.image) ? page.image : `${site}${page.image}`) : `${site}/icons/Icon-512.png`;
   const og: Record<string, string> = {
@@ -374,7 +404,7 @@ export function renderPage(shell: string, page: Page, site: string): string {
   html = html.replace('</head>', () => `  ${head}\n</head>`);
 
   const content =
-    `<div id="dg-seo" style="${BOX_STYLE}">${page.body}</div>\n` +
+    `<div id="dg-seo" style="${BOX_STYLE}">${page.body}${contact ? contactHtml(contact) : ''}</div>\n` +
     `  <script>window.addEventListener('flutter-first-frame',function(){var e=document.getElementById('dg-seo');if(e)e.remove();});</script>`;
   return html.replace(/<body([^>]*)>/, (match) => `${match}\n  ${content}`);
 }
@@ -421,6 +451,7 @@ export function sitemapXml(site: string, categories: Category[], products: SeoPr
     entry('/', latest([...products.map((p) => p.updated_at), ...visible.map((c) => c.updated_at)])),
     ...visible.map((c) => entry(categoryPath(c.slug), categoryLastmod(c))),
     ...products.map((p) => entry(productPath(p.slug), p.updated_at)),
+    entry(FAQ_PATH),
     entry('/privacidad.html'),
     '</urlset>',
     '',
@@ -501,12 +532,17 @@ export async function pageResponse(request: Request, path: string, load: (site: 
     return new Response('Service unavailable', { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } });
   }
   const site = siteUrl(request);
+  // Contact details for the footer; the page still works without them.
+  const contact = getSettings().catch((error) => {
+    console.error('SEO: could not read the shop settings', error);
+    return undefined;
+  });
   try {
     const page = await load(site);
-    return html(renderPage(shell, page, site), page.status, PUBLIC_CACHE);
+    return html(renderPage(shell, page, site, await contact), page.status, PUBLIC_CACHE);
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) {
-      return html(renderPage(shell, notFoundPage(path), site), 404, 'public, max-age=0, s-maxage=60');
+      return html(renderPage(shell, notFoundPage(path), site, await contact), 404, 'public, max-age=0, s-maxage=60');
     }
     console.error('SEO: could not build', path, error);
     return html(shell, 200, 'no-store');
@@ -568,4 +604,45 @@ export async function sitemapResponse(request: Request): Promise<Response> {
   return new Response(sitemapXml(siteUrl(request), categories as Category[], products as unknown as SeoProduct[]), {
     headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': PUBLIC_CACHE },
   });
+}
+
+/**
+ * /llms.txt (llmstxt.org): what the shop is and where things are, in Markdown,
+ * for AI assistants that read it.
+ */
+export function llmsTxt(site: string, categories: Category[], settings?: SeoSettings): string {
+  const top = visibleCategories(categories).filter((c) => !c.parent_id);
+  const contact = [settings?.contact_email, settings?.contact_phone].filter(Boolean).join(' · ');
+  return [
+    `# ${SHOP_NAME}`,
+    '',
+    `> ${HOME_DESCRIPTION}`,
+    '',
+    `${SHOP_NAME} diseña y hace a mano regalos personalizados con nombre, iniciales o frases, por encargo, desde España.`,
+    'Los pedidos se hacen en la tienda online; el pago y los detalles de la personalización se confirman después con la tienda.',
+    ...(contact ? ['', `Contacto: ${contact}`] : []),
+    '',
+    '## Categorías',
+    '',
+    ...top.map((c) => `- [${c.name}](${site}${categoryPath(c.slug)})${c.seo_title?.trim() ? `: ${c.seo_title.trim()}` : ''}`),
+    '',
+    '## Información',
+    '',
+    `- [Preguntas frecuentes](${site}${FAQ_PATH}): envíos, gastos de envío, personalización, pago, recogida y pedidos para clases y eventos`,
+    `- [Política de privacidad](${site}/privacidad.html)`,
+    `- [Mapa del sitio](${site}/sitemap.xml): todas las páginas de productos`,
+    ...SOCIAL_PROFILES.map((url) => `- [Instagram](${url})`),
+    '',
+  ].join('\n');
+}
+
+export async function llmsResponse(request: Request): Promise<Response> {
+  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
+  return new Response(llmsTxt(siteUrl(request), categories as Category[], settings), {
+    headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': PUBLIC_CACHE },
+  });
+}
+
+export async function faqResponse(request: Request): Promise<Response> {
+  return html(faqPage(siteUrl(request), await getSettings()), 200, PUBLIC_CACHE);
 }

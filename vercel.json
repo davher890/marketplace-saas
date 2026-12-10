@@ -30,6 +30,14 @@
       "destination": "/api?__path=seo/sitemap.xml"
     },
     {
+      "source": "/llms.txt",
+      "destination": "/api?__path=seo/llms.txt"
+    },
+    {
+      "source": "/preguntas-frecuentes",
+      "destination": "/api?__path=seo/faq"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/app.html"
     }
