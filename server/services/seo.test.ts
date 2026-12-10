@@ -309,7 +309,10 @@ test('FAQ answers follow the shipping settings', () => {
   assert.match(shipping.text, /5,00\s€ a la provincia de Madrid y 4,95\s€ al resto de España/);
   assert.match(shipping.text, /A partir de 50,00\s€/);
   const noMadrid = faqs({ ...FULL_SETTINGS, shipping_madrid_cents: null, free_shipping_threshold_cents: null });
-  assert.match(noMadrid.find((f) => f.question === '¿Cuánto cuesta el envío?')!.text, /^El envío cuesta 4,95\s€ a cualquier punto de España\. Si prefieres/);
+  assert.equal(
+    noMadrid.find((f) => f.question === '¿Cuánto cuesta el envío?')!.text,
+    'El envío cuesta 4,95\u00a0€ a cualquier punto de España.',
+  );
 });
 
 test('FAQ page: FAQPage JSON-LD matching the visible questions, canonical, lang', () => {

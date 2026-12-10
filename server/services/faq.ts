@@ -46,8 +46,7 @@ export function faqs(settings: FaqSettings): Faq[] {
     (madrid !== null
       ? `El envío cuesta ${formatPrice(madrid)} a la provincia de Madrid y ${flat} al resto de España.`
       : `El envío cuesta ${flat} a cualquier punto de España.`) +
-    (threshold !== null ? ` A partir de ${formatPrice(threshold)} de compra, el envío es gratis.` : '') +
-    ' Si prefieres recogerlo en la tienda, no pagas envío.';
+    (threshold !== null ? ` A partir de ${formatPrice(threshold)} de compra, el envío es gratis.` : '');
   const contact = contactSentence(settings);
 
   const list: Faq[] = [
@@ -71,9 +70,9 @@ export function faqs(settings: FaqSettings): Faq[] {
     },
     {
       question: '¿Cómo se paga?',
-      text: 'Al hacer el pedido no se cobra nada: te contactamos para confirmar el pago y los detalles de la personalización antes de empezar a hacerlo.',
+      text: 'Al hacer el pedido no se cobra nada: te contactamos para confirmar el pago y los detalles de la personalización antes de empezar a prepararlo.',
       html: plain(
-        'Al hacer el pedido no se cobra nada: te contactamos para confirmar el pago y los detalles de la personalización antes de empezar a hacerlo.',
+        'Al hacer el pedido no se cobra nada: te contactamos para confirmar el pago y los detalles de la personalización antes de empezar a prepararlo.',
       ),
     },
     {
@@ -181,18 +180,19 @@ export function faqPage(site: string, settings: FaqSettings): string {
               padding: 12px 26px; border-radius: 999px; font-weight: 600; }
     footer { background: var(--cocoa); color: var(--cream); text-align: center; padding: 18px 16px; font-size: 14px; }
     footer a { color: var(--cream); }
+    /* Only a short lift, never a fade: the answers are readable even if the
+       animation doesn't run (slow devices, crawlers, printing). */
     @media (prefers-reduced-motion: no-preference) {
-      section > * { animation: rise 380ms cubic-bezier(.2,.7,.3,1) both; }
-      ${list.map((_, i) => `section > :nth-child(${2 * i + 1}), section > :nth-child(${2 * i + 2}) { animation-delay: ${Math.min(i, 8) * 50}ms; }`).join('\n      ')}
+      section { animation: rise 320ms cubic-bezier(.2,.7,.3,1); }
     }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes rise { from { transform: translateY(12px); } to { transform: none; } }
   </style>
 </head>
 <body>
   <header><a href="/">${SHOP_NAME}</a></header>
   <main>
     <h1>Preguntas frecuentes</h1>
-    <p class="stitch">- - - - - ♥ - - - - -</p>
+    <p class="stitch" aria-hidden="true">- - - - - ♥ - - - - -</p>
     <p class="intro">Todo lo que suele preguntarse antes de pedir un regalo personalizado hecho a mano.</p>
     <section>${faqHtml(list)}</section>
     <p class="back"><a href="/">Ver la tienda</a></p>
