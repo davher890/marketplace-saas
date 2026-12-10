@@ -2,7 +2,9 @@ import { HttpError } from '../http';
 import { getProductBySlug, listCategories, listProducts } from './catalog';
 import { plainText, richTextHtml } from './richText';
 import { FAQ_PATH, faqHtml, faqPage, faqs, type FaqSettings } from './faq';
-import { getSettings, type ShopSettings } from './settings';
+import { getSettings, internationalPhone, type ShopSettings } from './settings';
+
+export { internationalPhone };
 
 /**
  * HTML for search engines and link previews. The shop is a Flutter app that
@@ -217,13 +219,6 @@ export function homePage(site: string, categories: Category[], products: SeoProd
       (top.length ? `<h2>Categorías</h2>${categoryLinks(top)}` : '') +
       `<h2>Productos</h2>${productLinks(products)}`,
   };
-}
-
-/** A Spanish number as "+34 …" (as schema.org expects); other formats unchanged. */
-export function internationalPhone(phone: string | null | undefined): string | undefined {
-  const trimmed = phone?.trim();
-  if (!trimmed) return undefined;
-  return /^[6-9]\d{8}$/.test(trimmed.replace(/\s/g, '')) ? `+34 ${trimmed}` : trimmed;
 }
 
 export function categoryPage(site: string, category: Category, categories: Category[], products: SeoProduct[]): Page {

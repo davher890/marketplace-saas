@@ -23,11 +23,19 @@ const defaults: ShopSettings = {
   contact_phone: null,
 };
 
-/** Public settings (readable by anyone through RLS). */
+/** Public settings (readable by anyone through RLS). The phone comes as "+34 …". */
 export async function getSettings(): Promise<ShopSettings> {
   const { data, error } = await supabase().from('shop_settings').select(columns).limit(1).maybeSingle();
   check(error);
-  return (data as ShopSettings | null) ?? defaults;
+  const settings = (data as ShopSettings | null) ?? defaults;
+  return { ...settings, contact_phone: internationalPhone(settings.contact_phone) ?? null };
+}
+
+/** A Spanish number as "+34 …" (as schema.org expects, and how the shop shows it); other formats unchanged. */
+export function internationalPhone(phone: string | null | undefined): string | undefined {
+  const trimmed = phone?.trim();
+  if (!trimmed) return undefined;
+  return /^[6-9]\d{8}$/.test(trimmed.replace(/\s/g, '')) ? `+34 ${trimmed}` : trimmed;
 }
 
 export const DELIVERY_METHODS = ['shipping', 'pickup'] as const;
