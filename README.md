@@ -387,7 +387,7 @@ value until the next upload.
 - Icon `app/store/play/icon-512.png` and feature graphic `app/store/play/feature-graphic.png`.
   Screenshots: at least 2 phone screenshots.
 - Privacy policy URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html`
-  (`app/web/privacidad.html`).
+  (rendered by the Worker, [`server/services/privacy.ts`](server/services/privacy.ts)).
 - Account deletion URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html#eliminar-cuenta`.
   Users can also delete their account from *Mi perfil*.
 - Data safety form:
@@ -540,7 +540,15 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
   Store, founder and team). Its photos are static files in
   [`app/web/nosotros/`](app/web/nosotros/); only the exact `/nosotros` path runs the
   Worker (`run_worker_first` in `wrangler.jsonc`).
-- Neither page loads Flutter, but both look like the app: `SITE_CSS` in `seo.ts` repeats
+- `/privacidad.html` (the privacy policy, [`server/services/privacy.ts`](server/services/privacy.ts))
+  keeps its `.html` address because Google Play, the cookie banner and the app link to
+  it; `run_worker_first` sends it to the Worker. The contact email and phone come from
+  the shop settings; with no email set it shows the shop's former address
+  (`FALLBACK_CONTACT_EMAIL`), with no phone it leaves the phone line out. When the
+  policy's wording changes, update the visible date (*Última actualización*) and
+  `PRIVACY_UPDATED` together: it is the page's `dateModified` and its `<lastmod>` in
+  the sitemap.
+- None of these pages loads Flutter, but they all look like the app: `SITE_CSS` in `seo.ts` repeats
   its palette, page background (sage to sageLight with faint cross-stitches) and type
   scale, and `siteFooterHtml` its footer (wordmark, *Contacto*, *Información* and
   *Síguenos* with the Instagram and Facebook profiles). The app's own footer

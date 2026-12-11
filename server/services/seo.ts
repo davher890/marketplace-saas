@@ -3,6 +3,7 @@ import { getProductBySlug, listCategories, listProducts } from './catalog';
 import { plainText, richTextHtml } from './richText';
 import { ABOUT_PATH, aboutPage } from './about';
 import { FAQ_PATH, faqHtml, faqPage, faqs, type FaqSettings } from './faq';
+import { PRIVACY_PATH, PRIVACY_UPDATED, privacyPage } from './privacy';
 import { getSettings, internationalPhone, type ShopSettings } from './settings';
 
 export { internationalPhone };
@@ -443,11 +444,11 @@ export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'cont
     `<footer><p><strong>${SHOP_NAME}</strong> · Diseñado y hecho a mano en España.</p>` +
     `<p>Contacto: ${items.join(' · ')}</p>` +
     `<p><a href="${ABOUT_PATH}">Sobre nosotras</a> · <a href="${FAQ_PATH}">Preguntas frecuentes</a> · ` +
-    `<a href="/privacidad.html">Política de privacidad</a></p></footer>`
+    `<a href="${PRIVACY_PATH}">Política de privacidad</a></p></footer>`
   );
 }
 
-// --- Standalone pages (/nosotros, /preguntas-frecuentes) ---------------------
+// --- Standalone pages (/nosotros, /preguntas-frecuentes, /privacidad.html) -----
 // They don't load Flutter, so they reproduce the app's look in CSS: the same
 // palette (AppColors), backdrop (StoreBackdrop), type scale (AppTheme) and
 // footer (_Footer in app/lib/features/shell/store_shell.dart).
@@ -505,7 +506,7 @@ export function siteFooterHtml(
   const info = [
     [ABOUT_PATH, 'Sobre nosotras'],
     [FAQ_PATH, 'Preguntas frecuentes'],
-    ['/privacidad.html', 'Política de privacidad'],
+    [PRIVACY_PATH, 'Política de privacidad'],
   ].map(
     ([href, label]) =>
       `<li><a href="${href}"${href === currentPath ? ' aria-current="page"' : ''}>${label}</a></li>`,
@@ -716,7 +717,7 @@ export function sitemapXml(site: string, categories: Category[], products: SeoPr
     ...products.map((p) => entry(productPath(p.slug), p.updated_at)),
     entry(ABOUT_PATH),
     entry(FAQ_PATH),
-    entry('/privacidad.html'),
+    entry(PRIVACY_PATH, PRIVACY_UPDATED),
     '</urlset>',
     '',
   ].join('\n');
@@ -884,7 +885,7 @@ export function llmsTxt(site: string, categories: Category[], settings?: SeoSett
     '',
     `- [Sobre nosotras](${site}${ABOUT_PATH}): quiénes somos, cómo hacemos cada pieza a mano y el equipo`,
     `- [Preguntas frecuentes](${site}${FAQ_PATH}): envíos, plazos de entrega, gastos de envío, personalización, pago, recogida, pedidos para clases y eventos, cambios y devoluciones`,
-    `- [Política de privacidad](${site}/privacidad.html)`,
+    `- [Política de privacidad](${site}${PRIVACY_PATH})`,
     `- [Mapa del sitio](${site}/sitemap.xml): todas las páginas de productos`,
     ...SOCIAL_LINKS.map((link) => `- [${link.name}](${link.url})`),
     '',
@@ -904,4 +905,8 @@ export async function faqResponse(request: Request): Promise<Response> {
 
 export async function aboutResponse(request: Request): Promise<Response> {
   return html(aboutPage(siteUrl(request), await getSettings()), 200, PUBLIC_CACHE);
+}
+
+export async function privacyResponse(request: Request): Promise<Response> {
+  return html(privacyPage(siteUrl(request), await getSettings()), 200, PUBLIC_CACHE);
 }

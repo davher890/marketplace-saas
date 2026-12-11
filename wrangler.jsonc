@@ -33,8 +33,9 @@
     "binding": "ASSETS",
     // Keep in sync with apiPath() in worker/index.ts. Exact paths only:
     // "/nosotros" is the page, its photos /nosotros/*.jpg stay static files.
+    // "/privacidad.html" is rendered by the Worker too (server/services/privacy.ts).
     // The trailing-slash versions are redirected (slashRedirect()).
-    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/preguntas-frecuentes", "/preguntas-frecuentes/", "/nosotros", "/nosotros/"],
+    "run_worker_first": ["/", "/api", "/api/*", "/c/*", "/product/*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/preguntas-frecuentes", "/preguntas-frecuentes/", "/nosotros", "/nosotros/", "/privacidad.html"],
     // Any other URL without a file goes to the Worker (app route or 404).
     "not_found_handling": "none",
     // Serve /app.html as is (the SEO pages read it), without redirecting to /app.
