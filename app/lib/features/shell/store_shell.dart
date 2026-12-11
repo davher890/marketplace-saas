@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/analytics/cookie_consent.dart';
-import '../../core/env.dart';
+import '../../core/site_pages.dart';
 import '../../core/auth.dart';
 import '../../repositories/profile_repository.dart';
 import '../../core/theme.dart';
@@ -308,17 +308,14 @@ class _Footer extends ConsumerWidget {
           // Links back to back: each one is a full tap target
           // (_footerLinkHeight), which keeps the lines' rhythm.
           const SizedBox(height: 8),
-          _FooterLink(
-            'Sobre nosotras',
-            onTap: () => launchUrl(Env.sitePage('nosotros')),
-          ),
+          _FooterLink('Sobre nosotras', onTap: () => openSitePage('nosotros')),
           _FooterLink(
             'Preguntas frecuentes',
-            onTap: () => launchUrl(Env.sitePage('preguntas-frecuentes')),
+            onTap: () => openSitePage('preguntas-frecuentes'),
           ),
           _FooterLink(
             'Política de privacidad',
-            onTap: () => launchUrl(Env.sitePage('privacidad.html')),
+            onTap: () => openSitePage('privacidad.html'),
           ),
           // Lets visitors change their analytics cookies choice at any time.
           if (ref.read(cookieConsentProvider.notifier).available)
