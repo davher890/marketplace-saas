@@ -633,3 +633,13 @@ test('FAQ and about pages: one h1 and a heading outline without skipped levels',
     assert.match(page, /<footer class="site-footer">.*<h2>Contacto<\/h2>.*<h2 id="footer-info-heading">Información<\/h2>.*<h2>Síguenos<\/h2>.*<\/footer>/s);
   }
 });
+
+test('the real page shell keeps the Google site verification tag on every page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shell = readFileSync('app/web/index.html', 'utf8');
+  const tag = '<meta name="google-site-verification" content="77Iy-qxsHpEVf6uhJlULOMrzq1GFbRESdm-9xUJ4FTo" />';
+  assert.ok(shell.includes(tag));
+  const html = renderPage(shell, homePage(SITE, [], []), SITE);
+  assert.equal(html.split(tag).length - 1, 1);
+  assert.ok(html.indexOf(tag) < html.indexOf('</head>'));
+});
