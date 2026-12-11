@@ -1,12 +1,12 @@
-// The privacy policy (/privacidad.html): a standalone page like the FAQ and
-// /nosotros, with the shop's backdrop, fonts and footer. The address keeps its
-// ".html" because Google Play, the cookie banner and the app link to it.
+// The privacy policy (/privacidad): a standalone page like the FAQ and
+// /nosotros, with the shop's backdrop, fonts and footer. Its former address,
+// /privacidad.html (Google Play links to it), redirects here (worker/index.ts).
 // The wording is the owner's (last updated 10 December 2026): change it only
 // with a new date. The contact email and phone come from the shop settings.
 import { escapeHtml, SHOP_NAME, SITE_CSS, siteFooterHtml, stitchSvg, storeId } from './seo';
 import type { ShopSettings } from './settings';
 
-export const PRIVACY_PATH = '/privacidad.html';
+export const PRIVACY_PATH = '/privacidad';
 
 export type PrivacySettings = Pick<ShopSettings, 'contact_email' | 'contact_phone'>;
 

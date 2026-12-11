@@ -559,7 +559,7 @@ test('FAQ and about pages: the app footer, kept at the bottom of tall screens', 
   // The app's columns, in its order: wordmark, Contacto, Información, Síguenos.
   assert.match(
     footer,
-    /^<footer class="site-footer"><svg class="footer-stitch".*<p class="footer-wordmark">Doña Galleta<\/p><p>Diseñado y hecho a mano en España\.<\/p>.*<h2>Contacto<\/h2>.*mailto:hola@example\.es.*<h2 id="footer-info-heading">Información<\/h2><nav aria-labelledby="footer-info-heading"><ul><li><a href="\/nosotros">Sobre nosotras<\/a><\/li><li><a href="\/preguntas-frecuentes">Preguntas frecuentes<\/a><\/li><li><a href="\/privacidad\.html">Política de privacidad<\/a><\/li><\/ul><\/nav>.*<h2>Síguenos<\/h2>.*<\/footer>$/s,
+    /^<footer class="site-footer"><svg class="footer-stitch".*<p class="footer-wordmark">Doña Galleta<\/p><p>Diseñado y hecho a mano en España\.<\/p>.*<h2>Contacto<\/h2>.*mailto:hola@example\.es.*<h2 id="footer-info-heading">Información<\/h2><nav aria-labelledby="footer-info-heading"><ul><li><a href="\/nosotros">Sobre nosotras<\/a><\/li><li><a href="\/preguntas-frecuentes">Preguntas frecuentes<\/a><\/li><li><a href="\/privacidad">Política de privacidad<\/a><\/li><li><a href="\/\?cookies" rel="nofollow">Cookies<\/a><\/li><\/ul><\/nav>.*<h2>Síguenos<\/h2>.*<\/footer>$/s,
   );
   // Síguenos: icon and name, opening the profiles.
   for (const [name, url] of [['Instagram', 'https://www\\.instagram\\.com/dona_galleta/'], ['Facebook', 'https://www\\.facebook\\.com/donagalletashop/']]) {
@@ -620,7 +620,14 @@ test('FAQ and about pages: footer layout as the app (nested Wrap) and touch-size
   assert.match(page, /@media \(max-width: 599px\) \{\s*\.footer-columns \{ align-items: flex-start;[^}]*\}\s*\.footer-links \{ justify-content: flex-start;/);
   // 24 px links with a mouse, 44 px on touch screens.
   assert.match(page, /\.site-footer ul a \{ display: inline-flex; align-items: center; min-height: 24px; \}/);
-  assert.match(page, /@media \(pointer: coarse\) \{\s*\.site-footer ul a \{ min-height: 44px; \}/);
+  // 44 px on touch screens and under 600 px, as the app's _footerLinkHeight.
+  assert.match(page, /@media \(pointer: coarse\), \(max-width: 599px\) \{\s*\.site-footer ul a \{ min-height: 44px; \}/);
+  // Stacked, the link group still wraps within the footer (no sideways scroll on phones).
+  assert.match(page, /\.footer-columns > \* \{ max-width: 100%; \}/);
+  // Every footer link underlined, as the app's (no plain-text contact links).
+  assert.doesNotMatch(page, /\.footer-contact a \{ text-decoration: none/);
+  // The current page is marked without bold, so the columns don't move between pages.
+  assert.match(page, /\.site-footer a\[aria-current="page"\] \{ text-decoration-style: dashed;/);
 });
 
 test('FAQ and about pages: one h1 and a heading outline without skipped levels', () => {

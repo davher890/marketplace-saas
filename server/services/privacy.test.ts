@@ -14,8 +14,8 @@ test('privacy page: same shell as the other standalone pages, with the shared fo
   assert.match(page, /<header class="site-header"><a class="wordmark" href="\/">Doña Galleta<\/a><\/header>/);
   assert.match(page, /family=Amatic\+SC:wght@700&family=Raleway:wght@400;500;600;700&family=Sacramento/);
   assert.match(page, /body::before \{ background: linear-gradient\(var\(--sage\)/);
-  assert.match(page, /<link rel="canonical" href="https:\/\/www\.example\.es\/privacidad\.html">/);
-  assert.match(page, /<meta property="og:url" content="https:\/\/www\.example\.es\/privacidad\.html">/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/www\.example\.es\/privacidad">/);
+  assert.match(page, /<meta property="og:url" content="https:\/\/www\.example\.es\/privacidad">/);
   assert.match(page, /<title>Política de privacidad · Doña Galleta<\/title>/);
   assert.ok(page.includes(`<meta name="description" content="${PRIVACY_DESCRIPTION}">`));
   assert.ok(page.includes(`<meta property="og:description" content="${PRIVACY_DESCRIPTION}">`));
@@ -31,7 +31,7 @@ test('privacy page: same shell as the other standalone pages, with the shared fo
 test('privacy page: the footer marks the privacy link as the current page', () => {
   const footer = privacyPage(SITE, SETTINGS).split('<footer class="site-footer">')[1];
   assert.equal(footer.match(/aria-current/g)?.length, 1);
-  assert.match(footer, /<a href="\/privacidad\.html" aria-current="page">Política de privacidad<\/a>/);
+  assert.match(footer, /<a href="\/privacidad" aria-current="page">Política de privacidad<\/a>/);
 });
 
 test('privacy page: email and phone come from the settings, also in the account deletion link', () => {
@@ -143,9 +143,9 @@ test('privacy page: indexable, with share-card metadata and WebPage JSON-LD', ()
 test('privacy page: in the sitemap (with its update date) and llms.txt, not blocked by robots.txt', () => {
   assert.match(
     sitemapXml(SITE, [], []),
-    /<url><loc>https:\/\/www\.example\.es\/privacidad\.html<\/loc><lastmod>2026-12-10<\/lastmod><\/url>/,
+    /<url><loc>https:\/\/www\.example\.es\/privacidad<\/loc><lastmod>2026-12-10<\/lastmod><\/url>/,
   );
-  assert.match(llmsTxt(SITE, []), /- \[Política de privacidad\]\(https:\/\/www\.example\.es\/privacidad\.html\)/);
+  assert.match(llmsTxt(SITE, []), /- \[Política de privacidad\]\(https:\/\/www\.example\.es\/privacidad\)\n/);
   assert.doesNotMatch(robotsTxt(SITE, true), /privacidad/);
 });
 
