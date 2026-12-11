@@ -32,7 +32,24 @@ export function apiPath(pathname: string): string | null {
   if (pathname === '/robots.txt' || pathname === '/sitemap.xml') return `seo${pathname}`;
   if (pathname === '/llms.txt') return 'seo/llms.txt';
   if (pathname === '/preguntas-frecuentes') return 'seo/faq';
+  // Only the page: its photos (/nosotros/*.jpg) are static files.
+  if (pathname === '/nosotros') return 'seo/about';
   return null;
+}
+
+/** Standalone pages that also get visits with a trailing slash. */
+const SLASH_REDIRECTS = ['/nosotros/', '/preguntas-frecuentes/'];
+
+/**
+ * Where to send [url] permanently (301) so each page has one address:
+ * `/nosotros/` → `/nosotros`, keeping the query string. Null otherwise.
+ * Only exact paths: `/nosotros/cabecera.jpg` is a static file.
+ */
+export function slashRedirect(url: URL): string | null {
+  if (!SLASH_REDIRECTS.includes(url.pathname)) return null;
+  const target = new URL(url);
+  target.pathname = url.pathname.slice(0, -1);
+  return target.toString();
 }
 
 /**
@@ -51,6 +68,8 @@ export function isAppRoute(pathname: string): boolean {
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const redirect = slashRedirect(url);
+  if (redirect) return new Response(null, { status: 301, headers: { Location: redirect } });
   const path = apiPath(url.pathname);
   if (path !== null) {
     url.searchParams.set('__path', path);

@@ -1,7 +1,7 @@
 // Frequently asked questions: a page of their own (/preguntas-frecuentes,
 // FAQPage for Google) and a short version on the home page. Shipping answers
 // are written from the shop settings, so they follow any change of rates.
-import { escapeHtml, formatPrice, SHOP_NAME } from './seo';
+import { contactHtml, escapeHtml, formatPrice, SHOP_NAME } from './seo';
 import type { ShopSettings } from './settings';
 
 export const FAQ_PATH = '/preguntas-frecuentes';
@@ -35,8 +35,9 @@ function contactSentence(settings: FaqSettings): { text: string; html: string } 
 const plain = (text: string): Faq['html'] => escapeHtml(text);
 
 /**
- * The questions, in order. Only answers the shop can stand behind: delivery
- * times and returns are left out until the owner writes them (see the TODO).
+ * The questions, in order. Only answers the shop can stand behind (texts
+ * approved by the owner). The returns answer matches the products'
+ * hasMerchantReturnPolicy (returnPolicy in seo.ts): keep both in sync.
  */
 export function faqs(settings: FaqSettings): Faq[] {
   const flat = formatPrice(settings.shipping_flat_cents);
@@ -44,21 +45,44 @@ export function faqs(settings: FaqSettings): Faq[] {
   const threshold = settings.free_shipping_threshold_cents;
   const shipping =
     (madrid !== null
-      ? `El envío cuesta ${formatPrice(madrid)} a la provincia de Madrid y ${flat} al resto de España.`
-      : `El envío cuesta ${flat} a cualquier punto de España.`) +
+      ? `El envío cuesta ${formatPrice(madrid)} a la provincia de Madrid y ${flat} al resto de la península.`
+      : `El envío cuesta ${flat} a cualquier punto de la península.`) +
     (threshold !== null ? ` A partir de ${formatPrice(threshold)} de compra, el envío es gratis.` : '');
   const contact = contactSentence(settings);
+  // Returns: the shop's email (from the settings) as a link in the page.
+  const email = settings.contact_email;
+  const returnsStart =
+    'Los productos personalizados (grabados, bordados, con nombre…) no admiten cambios ni devoluciones, salvo defecto de fabricación o error nuestro. ' +
+    'Los productos sin personalizar puedes devolverlos en los 7 días siguientes a recibirlos: avísanos antes';
+  const returnsEnd =
+    ', el producto debe estar como llegó y el envío de vuelta corre de tu cuenta. Te devolvemos el importe del producto (sin el envío).';
+  const returns = {
+    text: `${returnsStart}${email ? ` por email a ${email}` : ''}${returnsEnd}`,
+    html:
+      escapeHtml(returnsStart) +
+      (email ? ` por email a <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : '') +
+      escapeHtml(returnsEnd),
+  };
 
   const list: Faq[] = [
     {
       question: '¿Hacéis envíos a toda España?',
-      text: 'Sí, enviamos a cualquier punto de España. Si lo prefieres, también puedes recogerlo en la tienda sin gastos de envío.',
-      html: plain('Sí, enviamos a cualquier punto de España. Si lo prefieres, también puedes recogerlo en la tienda sin gastos de envío.'),
+      text: 'Sí, a toda la península. Para Baleares, Canarias, Ceuta y Melilla, consúltanos antes de hacer el pedido. Si lo prefieres, también puedes recogerlo en la tienda sin gastos de envío.',
+      html: plain(
+        'Sí, a toda la península. Para Baleares, Canarias, Ceuta y Melilla, consúltanos antes de hacer el pedido. Si lo prefieres, también puedes recogerlo en la tienda sin gastos de envío.',
+      ),
     },
     {
       question: '¿Cuánto cuesta el envío?',
       text: shipping,
       html: plain(shipping),
+    },
+    {
+      question: '¿Cuánto tarda en llegar mi pedido?',
+      text: 'Cada pieza se hace a mano por encargo: tardamos entre 3 y 7 días laborables en prepararla, y después la mensajería la entrega en 24-48 horas. En campañas como Navidad o el Día de la Madre y del Padre el plazo puede alargarse un poco; si es así, te avisamos.',
+      html: plain(
+        'Cada pieza se hace a mano por encargo: tardamos entre 3 y 7 días laborables en prepararla, y después la mensajería la entrega en 24-48 horas. En campañas como Navidad o el Día de la Madre y del Padre el plazo puede alargarse un poco; si es así, te avisamos.',
+      ),
     },
     {
       question: '¿Cómo indico el nombre o la frase que quiero?',
@@ -93,14 +117,20 @@ export function faqs(settings: FaqSettings): Faq[] {
       ),
     },
     {
+      question: '¿Puedo cambiar o devolver mi pedido?',
+      text: returns.text,
+      html: returns.html,
+    },
+    {
+      question: '¿Qué hago si mi pedido llega dañado o con un error?',
+      text: 'Escríbenos en las 48 horas siguientes a recibirlo, con fotos del producto y del embalaje, y te lo reponemos sin coste.',
+      html: plain('Escríbenos en las 48 horas siguientes a recibirlo, con fotos del producto y del embalaje, y te lo reponemos sin coste.'),
+    },
+    {
       question: '¿Tienes otra pregunta?',
       text: contact.text,
       html: contact.html,
     },
-    // TODO(owner): add once decided, they are the most searched questions:
-    // - '¿Cuánto tarda en llegar un pedido personalizado?' (days to make + shipping)
-    // - '¿Se pueden cambiar o devolver los productos personalizados?' (returns policy;
-    //   then add hasMerchantReturnPolicy to the product offers in seo.ts)
   ];
   return list;
 }
@@ -124,7 +154,7 @@ export function faqHtml(list: Faq[], heading: 'h2' | 'h3' = 'h2'): string {
 }
 
 const FAQ_DESCRIPTION =
-  'Envíos a toda España, gastos de envío, cómo personalizar tu regalo, pago, recogida en tienda y pedidos para clases y eventos en Doña Galleta.';
+  'Envíos y plazos de entrega, cómo personalizar tu regalo, pago, recogida en tienda, pedidos para eventos, cambios y devoluciones en Doña Galleta.';
 
 /**
  * The full page: a standalone page like privacidad.html (no Flutter), in the
@@ -161,11 +191,14 @@ export function faqPage(site: string, settings: FaqSettings): string {
     :root { --sage: #B9C9BE; --sage-light: #DCE5DF; --forest: #37453B; --cream: #EEE4E0;
             --cocoa: #493C36; --chocolate: #3E2717; --ink: #251E1B; --mauve: #A5848D; --surface: #FFFFFF; }
     * { box-sizing: border-box; }
+    /* A column as tall as the screen: the footer stays at the bottom. */
     body { margin: 0; color: var(--ink); font: 17px/1.65 Raleway, Georgia, serif;
-           background: linear-gradient(var(--sage) 0, var(--sage) 140px, var(--sage-light) 100%); min-height: 100vh; }
+           display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+           background: linear-gradient(var(--sage) 0, var(--sage) 140px, var(--sage-light) 100%); }
     header { text-align: center; padding: 20px 16px 8px; }
     header a { font-family: Sacramento, cursive; font-size: 46px; color: var(--chocolate); text-decoration: none; }
-    main { max-width: 760px; margin: 0 auto; padding: 8px 16px 48px; }
+    /* width: 100% because a flex item with auto margins would shrink to its content. */
+    main { flex: 1 0 auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 16px 48px; }
     h1 { font-family: "Amatic SC", cursive; font-size: 52px; letter-spacing: 1.2px; line-height: 1.05;
          color: var(--chocolate); text-align: center; margin: 8px 0 4px; }
     .stitch { text-align: center; color: var(--mauve); letter-spacing: 4px; margin: 0 0 24px; }
@@ -178,8 +211,13 @@ export function faqPage(site: string, settings: FaqSettings): string {
     .back { text-align: center; margin-top: 28px; }
     .back a { display: inline-block; background: var(--forest); color: var(--cream); text-decoration: none;
               padding: 12px 26px; border-radius: 999px; font-weight: 600; }
+    a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; border-radius: 6px; }
+    /* The shared footer (contactHtml), as on /nosotros. */
     footer { background: var(--cocoa); color: var(--cream); text-align: center; padding: 18px 16px; font-size: 14px; }
-    footer a { color: var(--cream); }
+    footer p { margin: 0 0 4px; line-height: 2; }
+    /* Keep each link (the phone number above all) on one line, with room to tap. */
+    footer a { color: var(--cream); white-space: nowrap; }
+    footer a:focus-visible { outline-color: var(--cream); }
     /* Only a short lift, never a fade: the answers are readable even if the
        animation doesn't run (slow devices, crawlers, printing). */
     @media (prefers-reduced-motion: no-preference) {
@@ -197,7 +235,7 @@ export function faqPage(site: string, settings: FaqSettings): string {
     <section>${faqHtml(list)}</section>
     <p class="back"><a href="/">Ver la tienda</a></p>
   </main>
-  <footer><a href="/">${SHOP_NAME}</a> · <a href="/privacidad.html">Política de privacidad</a></footer>
+  ${contactHtml(settings)}
 </body>
 </html>
 `;
