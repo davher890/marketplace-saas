@@ -317,8 +317,10 @@ must always be set; on the deployed web app leave it empty to use the same origi
 
 The site runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)). The Worker
 ([`worker/index.ts`](worker/index.ts)) answers `/api/*`, `/`, the category and product
-pages, the FAQ page, the sitemap, `robots.txt` and `llms.txt`. The Flutter app's files
-are served by Cloudflare directly (free, not counted as Worker requests). Any other URL
+pages, the FAQ and about pages, the sitemap, `robots.txt` and `llms.txt`. The Flutter
+app's files are served by Cloudflare directly (free, not counted as Worker requests).
+`/nosotros/` and `/preguntas-frecuentes/` redirect (301) to the same address without
+the slash, keeping the query string. Any other URL
 reaches the Worker too: the app's routes (such as `/cart`) get `app.html`, and
 unknown addresses a 404 page. Both add the same security headers (`worker/_headers`
 for the files; a test keeps them equal).
@@ -530,8 +532,22 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
 - `scripts/build-web.sh` publishes the app page as `app.html`, not `index.html`, so
   `/` reaches the Worker instead of a static file.
 - `/preguntas-frecuentes` ([`server/services/faq.ts`](server/services/faq.ts)) answers
-  the usual questions with FAQPage data; shipping answers come from the shop settings.
-  `/llms.txt` describes the shop for AI assistants.
+  the usual questions with FAQPage data: shipping area and cost (from the shop
+  settings), delivery time, personalisation, payment, pickup, events, returns and
+  damaged orders.
+- `/nosotros` (*Sobre nosotras*, [`server/services/about.ts`](server/services/about.ts))
+  tells the shop's story, how it works and the team, with AboutPage data (the shop's
+  Store, founder and team). Its photos are static files in
+  [`app/web/nosotros/`](app/web/nosotros/); only the exact `/nosotros` path runs the
+  Worker (`run_worker_first` in `wrangler.jsonc`). Both pages share the shop's
+  contact footer (email, phone, Instagram, Facebook).
+- Products carry shipping and return data, kept in sync with the FAQ answers:
+  standard shipping to the peninsula with the delivery time (3–7 working days to make,
+  1–2 days in transit), `doesNotShip` for Baleares, Canarias, Ceuta and Melilla
+  (postal code prefixes 07, 35, 38, 51, 52: on request), and a return policy
+  (personalised products: no returns; the rest: 7 days by mail, return shipping
+  paid by the customer).
+- `/llms.txt` describes the shop for AI assistants.
 
 After deploying, add the site in
 [Google Search Console](https://search.google.com/search-console) and submit

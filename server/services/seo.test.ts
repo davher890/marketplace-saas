@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { ABOUT_PATH, aboutJsonLd, aboutPage, TEAM } from './about';
 import { faqJsonLd, faqPage, faqs } from './faq';
 
 import {
@@ -282,20 +283,49 @@ const SETTINGS = {
   free_shipping_threshold_cents: 5000,
 };
 
-test('home page Store has contact details, Spain and the Instagram profile', () => {
+test('home page Store has contact details, Spain and the social profiles', () => {
   const store = (homePage(SITE, categories, [product()], SETTINGS).jsonLd as any[])[0];
   assert.equal(store.email, 'hola@example.es');
   assert.equal(store.telephone, '+34 600 000 000');
   assert.deepEqual(store.areaServed, { '@type': 'Country', name: 'ES' });
-  assert.deepEqual(store.sameAs, ['https://www.instagram.com/dona_galleta/']);
+  assert.deepEqual(store.sameAs, ['https://www.instagram.com/dona_galleta/', 'https://www.facebook.com/donagalletashop/']);
+  assert.equal(store['@id'], 'https://www.example.es/#store');
 });
 
 test('shipping in the offer: flat rate, free from the threshold', () => {
-  assert.equal((shippingDetails(SETTINGS, 1000) as any).shippingRate.value, '4.95');
-  assert.equal((shippingDetails(SETTINGS, 5000) as any).shippingRate.value, '0.00');
-  assert.equal((shippingDetails({ ...SETTINGS, free_shipping_threshold_cents: null }, 9999) as any).shippingRate.value, '4.95');
+  assert.equal((shippingDetails(SETTINGS, 1000) as any)[0].shippingRate.value, '4.95');
+  assert.equal((shippingDetails(SETTINGS, 5000) as any)[0].shippingRate.value, '0.00');
+  assert.equal((shippingDetails({ ...SETTINGS, free_shipping_threshold_cents: null }, 9999) as any)[0].shippingRate.value, '4.95');
   const offers = (productPage(SITE, product(), categories, SETTINGS).jsonLd as any[])[0].offers;
-  assert.equal(offers.shippingDetails.shippingDestination.addressCountry, 'ES');
+  assert.equal(offers.shippingDetails[0].shippingDestination.addressCountry, 'ES');
+});
+
+test('shipping in the offer: peninsula only, no standard shipping to the islands, Ceuta and Melilla', () => {
+  const details = shippingDetails(SETTINGS, 1000) as any[];
+  assert.equal(details.length, 2);
+  assert.deepEqual(details[0].shippingDestination, { '@type': 'DefinedRegion', addressCountry: 'ES' });
+  assert.equal(details[0].doesNotShip, undefined);
+  assert.deepEqual(details[1], {
+    '@type': 'OfferShippingDetails',
+    doesNotShip: true,
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'ES', postalCodePrefix: ['07', '35', '38', '51', '52'] },
+  });
+  // The same on a product with several prices.
+  const variants = [
+    { name: 'A', price_cents: 100, is_active: true, position: 0 },
+    { name: 'B', price_cents: 200, is_active: true, position: 1 },
+  ];
+  const offers = (productPage(SITE, product({ product_variants: variants }), categories, SETTINGS).jsonLd as any[])[0].offers;
+  assert.equal(offers.shippingDetails[1].doesNotShip, true);
+});
+
+test('home texts promise the peninsula, not all of Spain', () => {
+  const page = homePage(SITE, categories, [product()], SETTINGS);
+  assert.match(page.description, /Envíos a toda la península\.$/);
+  assert.match(page.body, /Enviamos a toda la península, o puedes recogerlo en la tienda/);
+  assert.match(llmsTxt(SITE, categories, SETTINGS), /> .*Envíos a toda la península\./);
+  // The FAQ's own question title ("¿Hacéis envíos a toda España?") is approved as is.
+  assert.doesNotMatch(page.description + page.body.split('<h2>Preguntas frecuentes</h2>')[0], /toda España/);
 });
 
 const FULL_SETTINGS = { ...SETTINGS, shipping_madrid_cents: 500 };
@@ -309,12 +339,12 @@ test('home page has a keyword H1, its own text and three questions', () => {
 
 test('FAQ answers follow the shipping settings', () => {
   const shipping = faqs(FULL_SETTINGS).find((f) => f.question === '¿Cuánto cuesta el envío?')!;
-  assert.match(shipping.text, /5,00\s€ a la provincia de Madrid y 4,95\s€ al resto de España/);
+  assert.match(shipping.text, /5,00\s€ a la provincia de Madrid y 4,95\s€ al resto de la península/);
   assert.match(shipping.text, /A partir de 50,00\s€/);
   const noMadrid = faqs({ ...FULL_SETTINGS, shipping_madrid_cents: null, free_shipping_threshold_cents: null });
   assert.equal(
     noMadrid.find((f) => f.question === '¿Cuánto cuesta el envío?')!.text,
-    'El envío cuesta 4,95\u00a0€ a cualquier punto de España.',
+    'El envío cuesta 4,95\u00a0€ a cualquier punto de la península.',
   );
 });
 
@@ -332,7 +362,9 @@ test('FAQ page: FAQPage JSON-LD matching the visible questions, canonical, lang'
 
 test('every page gets the contact footer; the sitemap lists the FAQ', () => {
   const html = renderPage(SHELL, productPage(SITE, product(), categories), SITE, SETTINGS);
-  assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*instagram\.com\/dona_galleta/s);
+  assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*instagram\.com\/dona_galleta.*facebook\.com\/donagalletashop/s);
+  assert.match(html, /<a href="https:\/\/www\.facebook\.com\/donagalletashop\/">Facebook<\/a>/);
+  assert.match(html, /<a href="\/nosotros">Sobre nosotras<\/a> · <a href="\/preguntas-frecuentes">/);
   assert.doesNotMatch(contactHtml({ contact_email: null, contact_phone: null }), /mailto|tel:/);
   assert.match(sitemapXml(SITE, categories, []), /<loc>https:\/\/www\.example\.es\/preguntas-frecuentes<\/loc>/);
 });
@@ -342,6 +374,8 @@ test('llms.txt describes the shop and links categories and the FAQ', () => {
   assert.match(text, /^# Doña Galleta\n\n> /);
   assert.match(text, /- \[Navidad\]\(https:\/\/www\.example\.es\/c\/navidad\)/);
   assert.match(text, /\[Preguntas frecuentes\]\(https:\/\/www\.example\.es\/preguntas-frecuentes\)/);
+  assert.match(text, /- \[Sobre nosotras\]\(https:\/\/www\.example\.es\/nosotros\): /);
+  assert.match(text, /- \[Facebook\]\(https:\/\/www\.facebook\.com\/donagalletashop\/\)/);
   assert.match(text, /Contacto: hola@example\.es · 600 000 000/);
   assert.doesNotMatch(text, /huerfana/);
 });
@@ -365,4 +399,163 @@ test('internationalPhone adds +34 to Spanish numbers only', () => {
   assert.equal(internationalPhone('123'), '123');
   assert.equal(internationalPhone('  '), undefined);
   assert.equal(internationalPhone(null), undefined);
+});
+
+test('return policy: none for personalised products, 7 days by mail otherwise', () => {
+  const policy = (over: Partial<SeoProduct>) => (productPage(SITE, product(over), categories).jsonLd as any[])[0].offers.hasMerchantReturnPolicy;
+  assert.deepEqual(policy({ is_customizable: true }), {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'ES',
+    returnPolicyCountry: 'ES',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
+  });
+  const finite = {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'ES',
+    returnPolicyCountry: 'ES',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 7,
+    returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+    returnMethod: 'https://schema.org/ReturnByMail',
+  };
+  assert.deepEqual(policy({ is_customizable: false }), finite);
+  assert.deepEqual(policy({}), finite);
+  // Also on AggregateOffers.
+  const variants = [
+    { name: 'A', price_cents: 100, is_active: true, position: 0 },
+    { name: 'B', price_cents: 200, is_active: true, position: 1 },
+  ];
+  const offers = (productPage(SITE, product({ is_customizable: true, product_variants: variants }), categories, SETTINGS).jsonLd as any[])[0].offers;
+  assert.equal(offers['@type'], 'AggregateOffer');
+  assert.equal(offers.hasMerchantReturnPolicy.returnPolicyCategory, 'https://schema.org/MerchantReturnNotPermitted');
+});
+
+test('FAQ: shipping area, delivery time, returns (shop email) and damaged orders, before the last question', () => {
+  const list = faqs(FULL_SETTINGS);
+  const questions = list.map((f) => f.question);
+  assert.equal(list[0].text.startsWith('Sí, a toda la península. Para Baleares, Canarias, Ceuta y Melilla, consúltanos'), true);
+  assert.equal(questions.indexOf('¿Cuánto tarda en llegar mi pedido?'), questions.indexOf('¿Cuánto cuesta el envío?') + 1);
+  assert.deepEqual(questions.slice(-3), [
+    '¿Puedo cambiar o devolver mi pedido?',
+    '¿Qué hago si mi pedido llega dañado o con un error?',
+    '¿Tienes otra pregunta?',
+  ]);
+  const returns = list.find((f) => f.question === '¿Puedo cambiar o devolver mi pedido?')!;
+  assert.match(returns.text, /avísanos antes por email a hola@example\.es, el producto debe estar como llegó/);
+  assert.match(returns.html, /por email a <a href="mailto:hola@example\.es">hola@example\.es<\/a>, el producto/);
+  assert.doesNotMatch(returns.text, /donagalletashop@gmail\.com/);
+  const noEmail = faqs({ ...FULL_SETTINGS, contact_email: null }).find((f) => f.question === returns.question)!;
+  assert.match(noEmail.text, /avísanos antes, el producto/);
+  assert.doesNotMatch(noEmail.html, /mailto/);
+  assert.match(list.find((f) => f.question === '¿Cuánto tarda en llegar mi pedido?')!.text, /entre 3 y 7 días laborables/);
+  // The page's JSON-LD answers are the visible text, link included.
+  const html = faqPage(SITE, FULL_SETTINGS);
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
+  assert.deepEqual(
+    ld.mainEntity.map((q: any) => q.acceptedAnswer.text),
+    list.map((f) => f.text),
+  );
+  for (const faq of list) assert.ok(html.includes(`<p>${faq.html}</p>`), faq.question);
+  assert.match(html, /<a href="\/nosotros">Sobre nosotras<\/a>/);
+});
+
+test('about page: title, canonical, content, photos and footer', () => {
+  const html = aboutPage(SITE, SETTINGS);
+  assert.match(html, /<html lang="es">/);
+  assert.equal(html.match(/<title>(.*?)<\/title>/)![1], 'Sobre nosotras · Doña Galleta, regalos hechos a mano');
+  assert.match(html, /<meta property="og:title" content="Sobre nosotras · Doña Galleta, regalos hechos a mano">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/www\.example\.es\/nosotros">/);
+  // Shared links show the logo: the 1600×223 banner is too short for Facebook (200 px minimum).
+  assert.match(html, /<meta property="og:image" content="https:\/\/www\.example\.es\/icons\/Icon-512\.png">/);
+  assert.match(html, /<meta property="og:image:width" content="512">\s*<meta property="og:image:height" content="512">/);
+  assert.match(html, /<meta name="twitter:card" content="summary">/);
+  assert.doesNotMatch(html, /og:image" content="[^"]*cabecera/);
+  assert.match(html, /<meta property="og:type" content="website">/);
+  const description = html.match(/<meta name="description" content="([^"]*)">/)![1];
+  assert.ok(description.length >= 120 && description.length <= 160, description);
+  assert.equal(html.match(/<h1>/g)?.length, 1);
+  assert.match(html, /<h1>Sobre nosotras<\/h1>/);
+  assert.match(html, /Siempre en busca de inspiración/);
+  for (const h2 of ['Nuestra historia: de una chispa de ilusión a tu casa', 'Cómo trabajamos', 'Lo que nos importa', 'El equipo']) {
+    assert.ok(html.includes(`>${h2}</h2>`), h2);
+  }
+  assert.match(html, /en 3 a 7 días laborables/);
+  assert.match(html, /<strong>Cercanía\.<\/strong> No hay dos familias iguales/);
+  assert.match(html, /Gracias por dejarnos formar parte de vuestros mejores recuerdos\./);
+  // Photos: sizes set (no layout shift); the banner loads first, the portraits lazily.
+  assert.match(html, /<img src="\/nosotros\/cabecera\.jpg" alt="[^"]+" width="1600" height="223" fetchpriority="high">/);
+  assert.match(html, /<img src="\/nosotros\/ruth-gallego\.jpg" alt="Retrato de Ruth Gallego[^"]*" width="600" height="700" loading="lazy"/);
+  assert.match(html, /<img src="\/nosotros\/henar-sanz\.jpg" alt="Retrato de Henar Sanz[^"]*" width="600" height="699" loading="lazy"/);
+  assert.match(html, /Ruth Gallego<\/strong><span class="member-role">Fundadora y producción/);
+  assert.match(html, /Henar Sanz<\/strong><span class="member-role">Diseño y cocreación/);
+  assert.match(html, /<p class="back"><a href="\/">Ver la tienda<\/a><\/p>/);
+  assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*Instagram.*Facebook.*href="\/nosotros"/s);
+});
+
+test('about page JSON-LD: AboutPage about the Store, with founder and team', () => {
+  const html = aboutPage(SITE, SETTINGS);
+  const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+  assert.equal(scripts.length, 1);
+  const ld = JSON.parse(scripts[0][1]);
+  assert.deepEqual(ld, JSON.parse(JSON.stringify(aboutJsonLd(SITE, SETTINGS))));
+  assert.equal(ld['@context'], 'https://schema.org');
+  assert.equal(ld['@type'], 'AboutPage');
+  assert.equal(ld.url, `${SITE}${ABOUT_PATH}`);
+  const store = ld.mainEntity;
+  assert.equal(store['@type'], 'Store');
+  assert.equal(store['@id'], 'https://www.example.es/#store');
+  assert.equal(store.name, 'Doña Galleta');
+  assert.equal(store.url, 'https://www.example.es/');
+  assert.equal(store.logo, 'https://www.example.es/icons/Icon-512.png');
+  assert.equal(store.email, 'hola@example.es');
+  assert.equal(store.telephone, '+34 600 000 000');
+  assert.deepEqual(store.sameAs, ['https://www.instagram.com/dona_galleta/', 'https://www.facebook.com/donagalletashop/']);
+  assert.deepEqual(store.founder, {
+    '@type': 'Person',
+    '@id': 'https://www.example.es/nosotros#ruth-gallego',
+    name: 'Ruth Gallego',
+    jobTitle: 'Fundadora y producción',
+    image: 'https://www.example.es/nosotros/ruth-gallego.jpg',
+  });
+  assert.deepEqual(
+    store.employee.map((p: any) => [p['@type'], p.name, p.jobTitle]),
+    [
+      ['Person', 'Ruth Gallego', 'Fundadora y producción'],
+      ['Person', 'Henar Sanz', 'Diseño y cocreación'],
+    ],
+  );
+  assert.equal(store.employee[0]['@id'], store.founder['@id']);
+  assert.equal(store.employee[1]['@id'], 'https://www.example.es/nosotros#henar-sanz');
+  assert.equal(TEAM.length, 2);
+  // Without contact details: no empty fields.
+  const bare = aboutJsonLd(SITE, { contact_email: null, contact_phone: null }) as any;
+  assert.equal(JSON.parse(JSON.stringify(bare)).mainEntity.email, undefined);
+});
+
+test('the sitemap lists the about page', () => {
+  assert.match(sitemapXml(SITE, categories, []), /<loc>https:\/\/www\.example\.es\/nosotros<\/loc>/);
+});
+
+test('shipping details: delivery time matches the FAQ (3-7 working days + 24-48 h)', () => {
+  const time = (shippingDetails(SETTINGS, 1000) as any)[0].deliveryTime;
+  assert.equal(time['@type'], 'ShippingDeliveryTime');
+  assert.deepEqual(time.handlingTime, { '@type': 'QuantitativeValue', minValue: 3, maxValue: 7, unitCode: 'DAY' });
+  assert.deepEqual(time.transitTime, { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' });
+  assert.equal(time.businessDays.dayOfWeek.length, 5);
+  const answer = faqs(FULL_SETTINGS).find((f) => f.question === '¿Cuánto tarda en llegar mi pedido?')!.text;
+  assert.match(answer, /entre 3 y 7 días laborables/);
+  assert.match(answer, /24-48 horas/);
+});
+
+test('FAQ page: the shared contact footer, kept at the bottom of tall screens', () => {
+  const html = faqPage(SITE, FULL_SETTINGS);
+  assert.ok(html.includes(contactHtml(FULL_SETTINGS)));
+  assert.equal(html.match(/<footer>/g)?.length, 1);
+  assert.match(html, /<footer>.*mailto:hola@example\.es.*Instagram.*Facebook.*<a href="\/nosotros">Sobre nosotras<\/a> · <a href="\/preguntas-frecuentes">Preguntas frecuentes<\/a> · <a href="\/privacidad\.html">/s);
+  for (const page of [html, aboutPage(SITE, SETTINGS)]) {
+    assert.match(page, /body \{[^}]*display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;/);
+    assert.match(page, /flex: 1 0 auto; width: 100%;/);
+    assert.match(page, /footer a \{ color: var\(--cream\); white-space: nowrap; \}/);
+    assert.match(page, /footer p \{ margin: 0 0 4px; line-height: 2; \}/);
+  }
 });

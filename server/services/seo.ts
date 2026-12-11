@@ -1,6 +1,7 @@
 import { HttpError } from '../http';
 import { getProductBySlug, listCategories, listProducts } from './catalog';
 import { plainText, richTextHtml } from './richText';
+import { ABOUT_PATH, aboutPage } from './about';
 import { FAQ_PATH, faqHtml, faqPage, faqs, type FaqSettings } from './faq';
 import { getSettings, internationalPhone, type ShopSettings } from './settings';
 
@@ -20,14 +21,14 @@ export { internationalPhone };
  * - a 404 status for products and categories that don't exist.
  *
  * The Cloudflare Worker (worker/index.ts) sends `/`, `/c/:slug`,
- * `/product/:slug`, `/robots.txt`, `/sitemap.xml`, `/llms.txt` and
- * `/preguntas-frecuentes` here.
+ * `/product/:slug`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`,
+ * `/preguntas-frecuentes` and `/nosotros` here.
  */
 
 export const SHOP_NAME = 'Doña Galleta';
-const TAGLINE = 'Regalos personalizados hechos a mano';
+export const TAGLINE = 'Regalos personalizados hechos a mano';
 const HOME_DESCRIPTION =
-  'Regalos personalizados hechos a mano: detalles con nombre para cumpleaños, comuniones, Navidad y el cole. Envíos a toda España.';
+  'Regalos personalizados hechos a mano: detalles con nombre para cumpleaños, comuniones, Navidad y el cole. Envíos a toda la península.';
 
 type Category = {
   id: string;
@@ -47,8 +48,14 @@ type Category = {
 export type SeoSettings = FaqSettings &
   Pick<ShopSettings, 'contact_email' | 'contact_phone' | 'shipping_flat_cents' | 'free_shipping_threshold_cents'>;
 
-/** The shop's profiles elsewhere: they tie the site to the brand for search engines. */
-export const SOCIAL_PROFILES = ['https://www.instagram.com/dona_galleta/'];
+/** The shop's profiles elsewhere, with the name shown in links. */
+export const SOCIAL_LINKS: { name: string; url: string }[] = [
+  { name: 'Instagram', url: 'https://www.instagram.com/dona_galleta/' },
+  { name: 'Facebook', url: 'https://www.facebook.com/donagalletashop/' },
+];
+
+/** The profiles' addresses (schema.org `sameAs`): they tie the site to the brand for search engines. */
+export const SOCIAL_PROFILES = SOCIAL_LINKS.map((link) => link.url);
 
 /** `stock` null: made to order, never sold out. */
 type Variant = { name: string; sku?: string | null; price_cents: number | null; is_active: boolean; position: number; stock?: number | null };
@@ -62,6 +69,8 @@ export type SeoProduct = {
   /** May carry formatting (`**negrita**`, `*cursiva*`, `__subrayado__`, see `richText.ts`). */
   description: string | null;
   base_price_cents: number;
+  /** Made with the customer's name or text: no returns (hasMerchantReturnPolicy). */
+  is_customizable?: boolean;
   updated_at?: string;
   category_ids?: string[];
   product_variants: Variant[];
@@ -176,6 +185,9 @@ function breadcrumbs(site: string, steps: { name: string; path: string }[]): obj
   };
 }
 
+/** The shop's schema.org id, so every page's Store is the same one. */
+export const storeId = (site: string) => `${site}/#store`;
+
 // --- Pages ----------------------------------------------------------------------
 
 export function homePage(site: string, categories: Category[], products: SeoProduct[], settings?: SeoSettings): Page {
@@ -191,6 +203,7 @@ export function homePage(site: string, categories: Category[], products: SeoProd
       {
         '@context': 'https://schema.org',
         '@type': 'Store',
+        '@id': storeId(site),
         name: SHOP_NAME,
         description: TAGLINE,
         url: `${site}/`,
@@ -211,7 +224,7 @@ export function homePage(site: string, categories: Category[], products: SeoProd
       'bolas de Navidad, tazas y termos, bolsos bordados, estuches, neceseres y detalles para invitados. ' +
       'Regalos para cumpleaños, comuniones, bodas, Navidad y para dar las gracias a las profes a final de curso.</p>' +
       '<p>Cada pieza se hace por encargo: eliges el producto, escribes el nombre o la frase y nosotros lo preparamos. ' +
-      'Enviamos a toda España, o puedes recogerlo en la tienda sin gastos de envío.</p>' +
+      'Enviamos a toda la península, o puedes recogerlo en la tienda sin gastos de envío.</p>' +
       (settings
         ? `<h2>Preguntas frecuentes</h2>${faqHtml(faqs(settings).slice(0, 3), 'h3')}` +
           `<p><a href="${FAQ_PATH}">Ver todas las preguntas frecuentes</a></p>`
@@ -264,17 +277,72 @@ export function categoryPage(site: string, category: Category, categories: Categ
 }
 
 /**
- * Shipping to Spain for an offer from [lowCents]: free above the threshold,
- * otherwise the flat rate (the Madrid rate is only cheaper, so not shown).
+ * Returns (FAQ "¿Puedo cambiar o devolver mi pedido?"): personalised products
+ * can't be returned; the rest within 7 days, by mail, at the customer's cost.
  */
-export function shippingDetails(settings: SeoSettings, lowCents: number): object {
+export function returnPolicy(product: Pick<SeoProduct, 'is_customizable'>): object {
+  // returnPolicyCountry: where returns are sent (the workshop, in Spain).
+  const base = { '@type': 'MerchantReturnPolicy', applicableCountry: 'ES', returnPolicyCountry: 'ES' };
+  if (product.is_customizable === true) {
+    return { ...base, returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' };
+  }
+  return {
+    ...base,
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 7,
+    returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+    returnMethod: 'https://schema.org/ReturnByMail',
+  };
+}
+
+/**
+ * Made to order in 3-7 working days, then 24-48 h by courier (FAQ
+ * "¿Cuánto tarda en llegar mi pedido?"): keep both in sync.
+ */
+const DELIVERY_TIME = {
+  '@type': 'ShippingDeliveryTime',
+  handlingTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 7, unitCode: 'DAY' },
+  transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+  businessDays: {
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((day) => `https://schema.org/${day}`),
+  },
+};
+
+/**
+ * Postal code prefixes the standard rate doesn't reach (FAQ "¿Hacéis envíos a
+ * toda España?": only on request): Baleares (07), Las Palmas (35), Santa Cruz
+ * de Tenerife (38), Ceuta (51) and Melilla (52).
+ */
+export const NO_STANDARD_SHIPPING_PREFIXES = ['07', '35', '38', '51', '52'];
+
+/**
+ * Shipping for an offer from [lowCents]: to Spain, free above the threshold,
+ * otherwise the flat rate (the Madrid rate is only cheaper, so not shown);
+ * and no standard shipping to the islands, Ceuta and Melilla. Google applies
+ * the most specific destination, so the second entry overrides the first
+ * for those postal codes.
+ */
+export function shippingDetails(settings: SeoSettings, lowCents: number): object[] {
   const threshold = settings.free_shipping_threshold_cents;
   const cost = threshold !== null && lowCents >= threshold ? 0 : settings.shipping_flat_cents;
-  return {
-    '@type': 'OfferShippingDetails',
-    shippingRate: { '@type': 'MonetaryAmount', value: plainPrice(cost), currency: 'EUR' },
-    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'ES' },
-  };
+  return [
+    {
+      '@type': 'OfferShippingDetails',
+      shippingRate: { '@type': 'MonetaryAmount', value: plainPrice(cost), currency: 'EUR' },
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'ES' },
+      deliveryTime: DELIVERY_TIME,
+    },
+    {
+      '@type': 'OfferShippingDetails',
+      doesNotShip: true,
+      shippingDestination: {
+        '@type': 'DefinedRegion',
+        addressCountry: 'ES',
+        postalCodePrefix: NO_STANDARD_SHIPPING_PREFIXES,
+      },
+    },
+  ];
 }
 
 export function productPage(site: string, product: SeoProduct, categories: Category[], settings?: SeoSettings): Page {
@@ -292,6 +360,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
     itemCondition: 'https://schema.org/NewCondition',
     url,
     shippingDetails: settings ? shippingDetails(settings, low) : undefined,
+    hasMerchantReturnPolicy: returnPolicy(product),
   };
   const productLd = {
     '@context': 'https://schema.org',
@@ -367,12 +436,13 @@ export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'cont
       `<a href="mailto:${escapeHtml(settings.contact_email)}">${escapeHtml(settings.contact_email)}</a>`,
     settings.contact_phone &&
       `<a href="tel:${escapeHtml(settings.contact_phone.replace(/\s/g, ''))}">${escapeHtml(settings.contact_phone)}</a>`,
-    ...SOCIAL_PROFILES.map((url) => `<a href="${escapeHtml(url)}">Instagram</a>`),
+    ...SOCIAL_LINKS.map((link) => `<a href="${escapeHtml(link.url)}">${escapeHtml(link.name)}</a>`),
   ].filter(Boolean);
   return (
     `<footer><p><strong>${SHOP_NAME}</strong> · Diseñado y hecho a mano en España.</p>` +
     `<p>Contacto: ${items.join(' · ')}</p>` +
-    `<p><a href="${FAQ_PATH}">Preguntas frecuentes</a> · <a href="/privacidad.html">Política de privacidad</a></p></footer>`
+    `<p><a href="${ABOUT_PATH}">Sobre nosotras</a> · <a href="${FAQ_PATH}">Preguntas frecuentes</a> · ` +
+    `<a href="/privacidad.html">Política de privacidad</a></p></footer>`
   );
 }
 
@@ -460,6 +530,7 @@ export function sitemapXml(site: string, categories: Category[], products: SeoPr
     entry('/', latest([...products.map((p) => p.updated_at), ...visible.map((c) => c.updated_at)])),
     ...visible.map((c) => entry(categoryPath(c.slug), categoryLastmod(c))),
     ...products.map((p) => entry(productPath(p.slug), p.updated_at)),
+    entry(ABOUT_PATH),
     entry(FAQ_PATH),
     entry('/privacidad.html'),
     '</urlset>',
@@ -627,10 +698,11 @@ export function llmsTxt(site: string, categories: Category[], settings?: SeoSett
     '',
     '## Información',
     '',
-    `- [Preguntas frecuentes](${site}${FAQ_PATH}): envíos, gastos de envío, personalización, pago, recogida y pedidos para clases y eventos`,
+    `- [Sobre nosotras](${site}${ABOUT_PATH}): quiénes somos, cómo hacemos cada pieza a mano y el equipo`,
+    `- [Preguntas frecuentes](${site}${FAQ_PATH}): envíos, plazos de entrega, gastos de envío, personalización, pago, recogida, pedidos para clases y eventos, cambios y devoluciones`,
     `- [Política de privacidad](${site}/privacidad.html)`,
     `- [Mapa del sitio](${site}/sitemap.xml): todas las páginas de productos`,
-    ...SOCIAL_PROFILES.map((url) => `- [Instagram](${url})`),
+    ...SOCIAL_LINKS.map((link) => `- [${link.name}](${link.url})`),
     '',
   ].join('\n');
 }
@@ -644,4 +716,8 @@ export async function llmsResponse(request: Request): Promise<Response> {
 
 export async function faqResponse(request: Request): Promise<Response> {
   return html(faqPage(siteUrl(request), await getSettings()), 200, PUBLIC_CACHE);
+}
+
+export async function aboutResponse(request: Request): Promise<Response> {
+  return html(aboutPage(siteUrl(request), await getSettings()), 200, PUBLIC_CACHE);
 }

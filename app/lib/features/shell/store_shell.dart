@@ -295,6 +295,11 @@ class _Footer extends ConsumerWidget {
           Text('Información', style: heading),
           const SizedBox(height: 8),
           _FooterLink(
+            'Sobre nosotras',
+            onTap: () => launchUrl(Env.sitePage('nosotros')),
+          ),
+          const SizedBox(height: 4),
+          _FooterLink(
             'Preguntas frecuentes',
             onTap: () => launchUrl(Env.sitePage('preguntas-frecuentes')),
           ),
