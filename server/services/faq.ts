@@ -157,7 +157,7 @@ const FAQ_DESCRIPTION =
   'Envíos y plazos de entrega, cómo personalizar tu regalo, pago, recogida en tienda, pedidos para eventos, cambios y devoluciones en Doña Galleta.';
 
 /**
- * The full page: a standalone page like privacidad.html (no Flutter), in the
+ * The full page: a standalone page like /nosotros (no Flutter), in the
  * brand's colours and fonts (CLAUDE.md).
  */
 export function faqPage(site: string, settings: FaqSettings): string {

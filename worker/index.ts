@@ -34,6 +34,8 @@ export function apiPath(pathname: string): string | null {
   if (pathname === '/preguntas-frecuentes') return 'seo/faq';
   // Only the page: its photos (/nosotros/*.jpg) are static files.
   if (pathname === '/nosotros') return 'seo/about';
+  // Keeps its old static address (Google Play and the cookie banner link to it).
+  if (pathname === '/privacidad.html') return 'seo/privacy';
   return null;
 }
 

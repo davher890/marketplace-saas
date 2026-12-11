@@ -16,6 +16,7 @@ test('apiPath sends the API and the page URLs to the API', () => {
   assert.equal(apiPath('/llms.txt'), 'seo/llms.txt');
   assert.equal(apiPath('/preguntas-frecuentes'), 'seo/faq');
   assert.equal(apiPath('/nosotros'), 'seo/about');
+  assert.equal(apiPath('/privacidad.html'), 'seo/privacy');
 });
 
 test('apiPath leaves the app files and routes to the static assets', () => {
@@ -55,7 +56,7 @@ test('isAppRoute: app pages are served as the app, anything else is a 404', () =
 test('wrangler.jsonc runs the Worker first for the pages and their slash URLs, not for the photos', () => {
   const config = readFileSync(join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
   const list = JSON.parse(config.match(/"run_worker_first":\s*(\[[^\]]*\])/)![1]) as string[];
-  for (const path of ['/nosotros', '/nosotros/', '/preguntas-frecuentes', '/preguntas-frecuentes/']) {
+  for (const path of ['/nosotros', '/nosotros/', '/preguntas-frecuentes', '/preguntas-frecuentes/', '/privacidad.html']) {
     assert.ok(list.includes(path), path);
   }
   // No wildcard under /nosotros/: its photos are static files.
