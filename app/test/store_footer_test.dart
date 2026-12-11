@@ -1,3 +1,4 @@
+import 'package:dona_galleta/core/site_pages.dart';
 import 'package:dona_galleta/features/shell/store_shell.dart';
 import 'package:dona_galleta/models/shop_settings.dart';
 import 'package:dona_galleta/repositories/catalog_repository.dart';
@@ -172,5 +173,29 @@ void main() {
     // Spread across the 1100 px row, centred in the window.
     expect(brand.left, closeTo((1280 - 1100) / 2, 1));
     expect(group.right, closeTo(1280 - (1280 - 1100) / 2, 1));
+  });
+
+  testWidgets('the shop\'s own pages open in the same tab', (tester) async {
+    final opened = <(String, String?)>[];
+    final saved = urlOpener;
+    urlOpener = (url, {webOnlyWindowName}) async {
+      opened.add((url.path, webOnlyWindowName));
+      return true;
+    };
+    addTearDown(() => urlOpener = saved);
+    await pumpFooter(tester, width: 1280, platform: TargetPlatform.macOS);
+    for (final label in [
+      'Sobre nosotras',
+      'Preguntas frecuentes',
+      'Política de privacidad',
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+    }
+    expect(opened, [
+      ('/nosotros', '_self'),
+      ('/preguntas-frecuentes', '_self'),
+      ('/privacidad.html', '_self'),
+    ]);
   });
 }
