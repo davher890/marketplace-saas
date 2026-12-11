@@ -31,8 +31,10 @@ class HomeScreen extends ConsumerWidget {
                   Text(
                     'HECHO A MANO EN ESPAÑA',
                     textAlign: TextAlign.center,
+                    // Forest, not mauve: readable on the sage backdrop (as
+                    // the /nosotros tagline).
                     style: textTheme.labelLarge?.copyWith(
-                      color: AppColors.mauve,
+                      color: AppColors.forest,
                       letterSpacing: 3,
                       fontWeight: FontWeight.w700,
                     ),

@@ -13,6 +13,7 @@ import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
 import '../../widgets/decor.dart';
+import '../../widgets/social_icons.dart';
 
 /// Layout shared by every storefront page: header with the wordmark,
 /// category menu, cart / account actions and the footer.
@@ -266,18 +267,29 @@ class _Footer extends ConsumerWidget {
     ).textTheme.headlineMedium?.copyWith(color: AppColors.cream);
     const body = TextStyle(color: AppColors.cream);
 
+    // As the standalone pages' footer (SITE_CSS in server/services/seo.ts):
+    // one row from 960 px; on tablets the wordmark centred on top and the
+    // link columns centred below it; on phones everything from the left.
+    final width = MediaQuery.sizeOf(context).width;
+    final centred = width >= 600 && width < 960;
+    final wordmark = Column(
+      crossAxisAlignment: centred
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          shopName,
+          style: AppTheme.wordmark(size: 40, color: AppColors.cream),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Diseñado y hecho a mano en España.',
+          style: body,
+          textAlign: centred ? TextAlign.center : TextAlign.start,
+        ),
+      ],
+    );
     final columns = [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            shopName,
-            style: AppTheme.wordmark(size: 40, color: AppColors.cream),
-          ),
-          const SizedBox(height: 4),
-          const Text('Diseñado y hecho a mano en España.', style: body),
-        ],
-      ),
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -293,29 +305,35 @@ class _Footer extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Información', style: heading),
+          // Links back to back: each one is a full tap target
+          // (_footerLinkHeight), which keeps the lines' rhythm.
           const SizedBox(height: 8),
           _FooterLink(
             'Sobre nosotras',
             onTap: () => launchUrl(Env.sitePage('nosotros')),
           ),
-          const SizedBox(height: 4),
           _FooterLink(
             'Preguntas frecuentes',
             onTap: () => launchUrl(Env.sitePage('preguntas-frecuentes')),
           ),
-          const SizedBox(height: 4),
           _FooterLink(
             'Política de privacidad',
             onTap: () => launchUrl(Env.sitePage('privacidad.html')),
           ),
           // Lets visitors change their analytics cookies choice at any time.
-          if (ref.read(cookieConsentProvider.notifier).available) ...[
-            const SizedBox(height: 4),
+          if (ref.read(cookieConsentProvider.notifier).available)
             _FooterLink(
               'Cookies',
               onTap: ref.read(cookieConsentProvider.notifier).reopen,
             ),
-          ],
+        ],
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Síguenos', style: heading),
+          const SizedBox(height: 8),
+          for (final network in SocialNetwork.values) _SocialLink(network),
         ],
       ),
     ];
@@ -332,12 +350,31 @@ class _Footer extends ConsumerWidget {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
-              child: Wrap(
-                spacing: 64,
-                runSpacing: 24,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                children: columns,
+              // The link columns wrap as a group: when the row is too narrow
+              // the wordmark goes on top and the three columns stay together
+              // below it (no column left alone on a tablet's second row).
+              // Top-aligned, so the column headings share a line.
+              // Full width, so the alignment places the runs within it.
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 64,
+                  runSpacing: 24,
+                  alignment: centred
+                      ? WrapAlignment.center
+                      : WrapAlignment.spaceBetween,
+                  children: [
+                    wordmark,
+                    Wrap(
+                      spacing: 64,
+                      runSpacing: 24,
+                      alignment: centred
+                          ? WrapAlignment.center
+                          : WrapAlignment.start,
+                      children: columns,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -345,6 +382,18 @@ class _Footer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// How tall a footer link is: 44 px on touch screens (Android/iOS, including
+/// mobile browsers, or any window narrower than 600 px), as Apple's and
+/// WCAG 2.5.5's tap target; 24 px with a mouse, the 20 px lines 4 px apart.
+double _footerLinkHeight(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  final touch =
+      platform == TargetPlatform.android ||
+      platform == TargetPlatform.iOS ||
+      MediaQuery.sizeOf(context).width < 600;
+  return touch ? 44 : 24;
 }
 
 class _FooterLink extends StatelessWidget {
@@ -357,12 +406,62 @@ class _FooterLink extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.cream,
-          decoration: TextDecoration.underline,
-          decorationColor: AppColors.cream,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: _footerLinkHeight(context)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.cream,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.cream,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A profile of the shop: its icon and name, opening in a new tab / the
+/// network's app.
+class _SocialLink extends StatelessWidget {
+  const _SocialLink(this.network);
+
+  final SocialNetwork network;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      // It leaves the shop (a new tab / the network's app): say so.
+      label: '${network.label} de $shopName (se abre en una pestaña nueva)',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => launchUrl(
+          Uri.parse(network.url),
+          mode: LaunchMode.externalApplication,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _footerLinkHeight(context)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SocialIcon(network),
+              const SizedBox(width: 8),
+              Text(
+                network.label,
+                style: const TextStyle(
+                  color: AppColors.cream,
+                  decoration: TextDecoration.underline,
+                  decorationColor: AppColors.cream,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
