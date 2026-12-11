@@ -20,6 +20,7 @@
   "include": [
     "api/**/*.ts",
     "server/**/*.ts",
-    "worker/**/*.ts"
+    "worker/**/*.ts",
+    "scripts/**/*.ts"
   ]
 }

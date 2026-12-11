@@ -11,3 +11,6 @@ supabase/.branches/
 # Cloudflare Workers (wrangler dev)
 .wrangler/
 .dev.vars
+
+# Generated files (npm run merchant-feed)
+exports/

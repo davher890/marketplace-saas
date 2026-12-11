@@ -559,6 +559,26 @@ After deploying, add the site in
 [Google Search Console](https://search.google.com/search-console) and submit
 `https://shop.xn--doagalleta-u9a.es/sitemap.xml`.
 
+#### Google Merchant Center (Shopping)
+
+`npm run merchant-feed` writes the product file for
+[Merchant Center](https://merchants.google.com) to
+`exports/google-merchant-<date>.tsv` (git-ignored; pass another path after `--`).
+It reads the active products, categories and shipping settings from Supabase with
+the `.env` keys (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+`SITE_URL`), and lists what Google may flag (no photo, no category, options with
+different prices).
+
+- One item per product (`id` = the product's id), at its lowest price, with the Google
+  title when set, plain-text description, photos, availability, the category path as
+  `product_type`, `identifier_exists: no` (handmade, no barcode) and standard shipping
+  to Spain (free from the free-shipping threshold). The format is built in
+  [`merchantFeed.ts`](server/services/merchantFeed.ts).
+- Upload it in Merchant Center → *Products* → *Add product source* → *Add products
+  from a file* → *Upload a file from your computer*, with the language set to
+  **Spanish**. It doesn't update by itself: run it again and re-upload after changing
+  prices or products.
+
 ## Administrators
 
 The role lives in `dona_galleta.profiles.role` (`customer` or `admin`) and nobody can change
