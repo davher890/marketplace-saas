@@ -2,7 +2,7 @@
 // standalone page like the FAQ (faq.ts), with AboutPage data for Google.
 // Texts approved by the owner; the photos are static files in
 // app/web/nosotros/ (served by Cloudflare, not the Worker).
-import { contactHtml, escapeHtml, internationalPhone, SHOP_NAME, SOCIAL_PROFILES, storeId, TAGLINE } from './seo';
+import { escapeHtml, internationalPhone, SHOP_NAME, SITE_CSS, siteFooterHtml, SOCIAL_PROFILES, stitchSvg, storeId, TAGLINE } from './seo';
 import type { ShopSettings } from './settings';
 
 export const ABOUT_PATH = '/nosotros';
@@ -113,7 +113,7 @@ function teamHtml(): string {
 
 /**
  * The full page: standalone (no Flutter), in the brand's colours and fonts
- * (CLAUDE.md), with the same contact footer as the shop's other pages.
+ * (CLAUDE.md), with the shop's backdrop, type scale and footer (SITE_CSS).
  */
 export function aboutPage(site: string, settings: AboutSettings): string {
   // Not module constants: seo.ts imports this file, so SHOP_NAME is only
@@ -144,30 +144,12 @@ export function aboutPage(site: string, settings: AboutSettings): string {
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Raleway:wght@400;600&family=Sacramento&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Raleway:wght@400;500;600;700&family=Sacramento&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
-  <style>
-    :root { --sage: #B9C9BE; --sage-light: #DCE5DF; --forest: #37453B; --cream: #EEE4E0;
-            --cocoa: #493C36; --chocolate: #3E2717; --ink: #251E1B; --mauve: #A5848D; --surface: #FFFFFF;
-            /* Low-opacity versions of the palette, for texture and shadows. */
-            --forest-soft: rgb(55 69 59 / 7%); --chocolate-shadow: rgb(62 39 23 / 14%);
-            --mauve-tape: rgb(165 132 141 / 55%); --forest-tape: rgb(55 69 59 / 22%);
-            --cream-stitch: rgb(238 228 224 / 35%);
-            --hand: "Amatic SC", cursive; }
-    * { box-sizing: border-box; }
-    /* A column as tall as the screen: the footer stays at the bottom. */
-    body { margin: 0; color: var(--ink); font: 17px/1.7 Raleway, Georgia, serif;
-           display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
-           /* A faint cross-stitch grid over a sage to sageLight wash, like aida cloth. */
-           background:
-             linear-gradient(45deg, transparent 46%, var(--forest-soft) 46% 54%, transparent 54%) 0 0 / 14px 14px,
-             linear-gradient(-45deg, transparent 46%, var(--forest-soft) 46% 54%, transparent 54%) 0 0 / 14px 14px,
-             radial-gradient(ellipse 80% 50% at 50% 0, var(--sage-light), transparent 70%),
-             linear-gradient(var(--sage) 0, var(--sage) 320px, var(--sage-light) 100%); }
-    a { color: var(--forest); }
-    a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; border-radius: 6px; }
-    .site-header { text-align: center; padding: 20px 16px 8px; }
-    .wordmark { font-family: Sacramento, cursive; font-size: 46px; color: var(--chocolate); text-decoration: none; }
+  <style>${SITE_CSS}
+    /* This page's own pieces, on top of the shared look. */
+    :root { --chocolate-shadow: rgb(62 39 23 / 14%); --mauve-tape: rgb(165 132 141 / 55%);
+            --forest-tape: rgb(55 69 59 / 22%); --cream-stitch: rgb(238 228 224 / 35%); }
 
     /* The banner as a slim stitched ribbon of products, not a hero. */
     .banner { margin: 8px 0 0; position: relative; background: var(--cocoa);
@@ -185,21 +167,14 @@ export function aboutPage(site: string, settings: AboutSettings): string {
     }
 
     /* width: 100% because a flex item with auto margins would shrink to its content. */
-    .about { flex: 1 0 auto; width: 100%; max-width: 1040px; margin: 0 auto; padding: 8px 20px 56px; }
+    .about { flex: 1 0 auto; width: 100%; max-width: 1040px; margin: 0 auto; padding: 8px 20px 24px; }
 
-    /* Hero: big handwritten title over a quiet, wide-tracked tagline. */
-    .hero { text-align: center; padding: 28px 0 8px; }
-    h1 { font-family: var(--hand); font-weight: 700; font-size: clamp(64px, 16vw, 112px); letter-spacing: 2px;
-         line-height: .95; color: var(--chocolate); margin: 0; }
-    .tagline { margin: 6px 0 0; color: var(--forest); font-weight: 600; font-size: 13px;
-               letter-spacing: .28em; text-transform: uppercase; }
-    .stitch { text-align: center; color: var(--mauve); letter-spacing: 4px; margin: 10px 0 20px; }
-    .intro { margin: 0 auto 40px; max-width: 640px; font-size: clamp(18px, 2.4vw, 21px); line-height: 1.65;
-             text-align: center; color: var(--ink); }
-
-    h2 { font-family: var(--hand); font-weight: 700; font-size: clamp(34px, 7vw, 44px); letter-spacing: 1px;
-         line-height: 1.05; color: var(--chocolate); margin: 0 0 12px; }
-    p { margin: 0 0 8px; }
+    /* Hero: the app's SectionTitle (displaySmall + stitch), with the tagline
+       in the home's kicker style (labelLarge, 700, 3 px tracking, capitals). */
+    .hero { text-align: center; padding: 32px 0 24px; }
+    .tagline { margin: 4px 0 0; color: var(--forest); font-weight: 700; font-size: 14px; line-height: 20px;
+               letter-spacing: 3px; text-transform: uppercase; }
+    .intro { margin: 0 auto 40px; max-width: 640px; text-align: center; }
 
     /* Story and craft: a pinned paper note next to a dark workshop panel. */
     .editorial { display: grid; gap: 28px; margin: 0 0 56px; }
@@ -208,8 +183,6 @@ export function aboutPage(site: string, settings: AboutSettings): string {
              box-shadow: 0 10px 24px var(--chocolate-shadow); transform: rotate(-.6deg); }
     .story::before { content: ""; position: absolute; top: -12px; left: 50%; width: 120px; height: 26px;
                      margin-left: -60px; background: var(--mauve-tape); transform: rotate(-3deg); }
-    .story p::first-letter { font-family: var(--hand); font-weight: 700; float: left; font-size: 70px;
-                             line-height: .8; padding: 6px 8px 0 0; color: var(--forest); }
     .craft { background: var(--forest); color: var(--cream); border-radius: 22px 22px 22px 4px;
              padding: 30px 26px 26px; box-shadow: 0 10px 24px var(--chocolate-shadow); }
     .craft::after { content: ""; position: absolute; inset: 9px; border: 2px dashed var(--cream-stitch);
@@ -223,6 +196,7 @@ export function aboutPage(site: string, settings: AboutSettings): string {
 
     /* Values: three stitched gift tags, each hanging a little differently. */
     .values { margin: 0 0 64px; text-align: center; }
+    .values > h2 { margin-bottom: 16px; }
     .values-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; counter-reset: value;
                    text-align: left; }
     .values-list li { counter-increment: value; position: relative; padding: 30px 22px 22px 58px;
@@ -236,8 +210,9 @@ export function aboutPage(site: string, settings: AboutSettings): string {
                               font: 700 22px/30px var(--hand); text-align: center; color: var(--chocolate); }
     .values-list li:nth-child(2) { background: var(--surface); }
     .values-list li:nth-child(3) { background: var(--cream); }
-    .values-list strong { display: block; font-family: var(--hand); font-weight: 700; font-size: 30px; line-height: 1.05;
-                          letter-spacing: .5px; color: var(--forest); margin: 0 0 6px; }
+    /* Each tag's title: headlineSmall (24/32). */
+    .values-list strong { display: block; font-family: var(--hand); font-weight: 700; font-size: 24px; line-height: 32px;
+                          letter-spacing: 1.2px; color: var(--chocolate); margin: 0 0 4px; }
     @media (min-width: 820px) {
       .values-list { grid-template-columns: repeat(3, 1fr); gap: 26px; align-items: start; }
       .values-list li { padding: 64px 26px 28px; border-radius: 30px 30px 6px 6px; }
@@ -260,27 +235,19 @@ export function aboutPage(site: string, settings: AboutSettings): string {
     .member:nth-child(2) figure::before { background: var(--mauve-tape); transform: rotate(-5deg); }
     .member img { display: block; width: 100%; height: auto; aspect-ratio: 600 / 700; object-fit: cover; }
     .member figcaption { padding-top: 12px; }
-    .member-name { display: block; font-family: var(--hand); font-weight: 700; font-size: 34px; line-height: 1;
-                   color: var(--chocolate); }
-    .member-role { display: block; margin-top: 4px; color: var(--forest); font-size: 13px; font-weight: 600;
-                   letter-spacing: .12em; text-transform: uppercase; }
+    /* Name: headlineSmall (24/32); role: titleSmall (14/20, 500) in forest. */
+    .member-name { display: block; font-family: var(--hand); font-weight: 700; font-size: 24px; line-height: 32px;
+                   letter-spacing: 1.2px; color: var(--chocolate); }
+    .member-role { display: block; color: var(--forest); font-size: 14px; line-height: 20px; font-weight: 500;
+                   letter-spacing: .1px; }
     @media (min-width: 640px) {
       .member:nth-child(2) figure { margin-top: 36px; }
     }
 
+    /* The closing line: headlineMedium (28/36), with a mauve heart. */
     .thanks { max-width: 560px; margin: 0 auto; text-align: center; font-family: var(--hand); font-weight: 700;
-              font-size: clamp(32px, 7vw, 42px); line-height: 1.1; color: var(--chocolate); }
+              font-size: 28px; line-height: 36px; letter-spacing: 1.2px; color: var(--chocolate); }
     .thanks::after { content: "♥"; content: "♥" / ""; display: block; margin-top: 6px; font: 20px/1 Raleway, Georgia, serif; color: var(--mauve); }
-    .back { text-align: center; margin-top: 24px; }
-    .back a { display: inline-block; background: var(--forest); color: var(--cream); text-decoration: none;
-              padding: 13px 30px; border-radius: 999px; font-weight: 600; letter-spacing: .04em;
-              box-shadow: 0 6px 14px var(--chocolate-shadow); }
-    .back a:hover { background: var(--chocolate); }
-    footer { background: var(--cocoa); color: var(--cream); text-align: center; padding: 18px 16px; font-size: 14px; }
-    footer p { margin: 0 0 4px; line-height: 2; }
-    /* Keep each link (the phone number above all) on one line, with room to tap. */
-    footer a { color: var(--cream); white-space: nowrap; }
-    footer a:focus-visible { outline-color: var(--cream); }
 
     /* A staggered lift on load: transform only, never a fade, so the text is
        readable even if the animation doesn't run. Hover straightens the photos. */
@@ -307,7 +274,7 @@ export function aboutPage(site: string, settings: AboutSettings): string {
     <div class="hero">
       <h1>Sobre nosotras</h1>
       <p class="tagline">Siempre en busca de inspiración</p>
-      <p class="stitch" aria-hidden="true">- - - - - ♥ - - - - -</p>
+      ${stitchSvg(140, 'title-stitch')}
     </div>
     <p class="intro">Doña Galleta es un pequeño taller de regalos personalizados hechos a mano. Diseñamos y preparamos cada pieza por encargo, con el nombre, las iniciales o la frase que nos pidas, para cumpleaños, comuniones, bodas, Navidad y regalos a profes.</p>
     <div class="editorial">
@@ -331,7 +298,7 @@ export function aboutPage(site: string, settings: AboutSettings): string {
     <p class="thanks">Gracias por dejarnos formar parte de vuestros mejores recuerdos.</p>
     <p class="back"><a href="/">Ver la tienda</a></p>
   </main>
-  ${contactHtml(settings)}
+  ${siteFooterHtml(settings, ABOUT_PATH)}
 </body>
 </html>
 `;

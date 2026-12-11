@@ -1,7 +1,7 @@
 // Frequently asked questions: a page of their own (/preguntas-frecuentes,
 // FAQPage for Google) and a short version on the home page. Shipping answers
 // are written from the shop settings, so they follow any change of rates.
-import { contactHtml, escapeHtml, formatPrice, SHOP_NAME } from './seo';
+import { escapeHtml, formatPrice, SHOP_NAME, SITE_CSS, siteFooterHtml, stitchSvg } from './seo';
 import type { ShopSettings } from './settings';
 
 export const FAQ_PATH = '/preguntas-frecuentes';
@@ -185,57 +185,39 @@ export function faqPage(site: string, settings: FaqSettings): string {
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Raleway:wght@400;600&family=Sacramento&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Raleway:wght@400;500;600;700&family=Sacramento&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
-  <style>
-    :root { --sage: #B9C9BE; --sage-light: #DCE5DF; --forest: #37453B; --cream: #EEE4E0;
-            --cocoa: #493C36; --chocolate: #3E2717; --ink: #251E1B; --mauve: #A5848D; --surface: #FFFFFF; }
-    * { box-sizing: border-box; }
-    /* A column as tall as the screen: the footer stays at the bottom. */
-    body { margin: 0; color: var(--ink); font: 17px/1.65 Raleway, Georgia, serif;
-           display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
-           background: linear-gradient(var(--sage) 0, var(--sage) 140px, var(--sage-light) 100%); }
-    header { text-align: center; padding: 20px 16px 8px; }
-    header a { font-family: Sacramento, cursive; font-size: 46px; color: var(--chocolate); text-decoration: none; }
+  <style>${SITE_CSS}
     /* width: 100% because a flex item with auto margins would shrink to its content. */
-    main { flex: 1 0 auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 16px 48px; }
-    h1 { font-family: "Amatic SC", cursive; font-size: 52px; letter-spacing: 1.2px; line-height: 1.05;
-         color: var(--chocolate); text-align: center; margin: 8px 0 4px; }
-    .stitch { text-align: center; color: var(--mauve); letter-spacing: 4px; margin: 0 0 24px; }
+    main { flex: 1 0 auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 16px 24px; }
+    /* The title as the app's SectionTitle: displaySmall and a mauve stitch. */
+    .page-title { text-align: center; padding: 32px 0 24px; }
     .intro { text-align: center; margin: 0 auto 28px; max-width: 600px; }
+    /* A card like the app's (white, 14 px corners); each question is a headlineSmall. */
     section { background: var(--surface); border-radius: 14px; padding: 4px 24px 12px;
               box-shadow: 0 4px 10px rgb(62 39 23 / 7%); }
-    h2 { font-size: 19px; font-weight: 600; color: var(--forest); margin: 22px 0 4px; }
-    p { margin: 0 0 8px; }
-    a { color: var(--forest); }
-    .back { text-align: center; margin-top: 28px; }
-    .back a { display: inline-block; background: var(--forest); color: var(--cream); text-decoration: none;
-              padding: 12px 26px; border-radius: 999px; font-weight: 600; }
-    a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; border-radius: 6px; }
-    /* The shared footer (contactHtml), as on /nosotros. */
-    footer { background: var(--cocoa); color: var(--cream); text-align: center; padding: 18px 16px; font-size: 14px; }
-    footer p { margin: 0 0 4px; line-height: 2; }
-    /* Keep each link (the phone number above all) on one line, with room to tap. */
-    footer a { color: var(--cream); white-space: nowrap; }
-    footer a:focus-visible { outline-color: var(--cream); }
+    section h2 { font-size: 24px; line-height: 32px; margin: 22px 0 4px; }
     /* Only a short lift, never a fade: the answers are readable even if the
        animation doesn't run (slow devices, crawlers, printing). */
     @media (prefers-reduced-motion: no-preference) {
       section { animation: rise 320ms cubic-bezier(.2,.7,.3,1); }
+      .back a { transition: background-color 200ms ease; }
     }
     @keyframes rise { from { transform: translateY(12px); } to { transform: none; } }
   </style>
 </head>
 <body>
-  <header><a href="/">${SHOP_NAME}</a></header>
+  <header class="site-header"><a class="wordmark" href="/">${SHOP_NAME}</a></header>
   <main>
-    <h1>Preguntas frecuentes</h1>
-    <p class="stitch" aria-hidden="true">- - - - - ♥ - - - - -</p>
+    <div class="page-title">
+      <h1>Preguntas frecuentes</h1>
+      ${stitchSvg(140, 'title-stitch')}
+    </div>
     <p class="intro">Todo lo que suele preguntarse antes de pedir un regalo personalizado hecho a mano.</p>
     <section>${faqHtml(list)}</section>
     <p class="back"><a href="/">Ver la tienda</a></p>
   </main>
-  ${contactHtml(settings)}
+  ${siteFooterHtml(settings, FAQ_PATH)}
 </body>
 </html>
 `;

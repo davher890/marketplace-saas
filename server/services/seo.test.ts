@@ -15,6 +15,8 @@ import {
   pageResponse,
   productPage,
   contactHtml,
+  siteFooterHtml,
+  SOCIAL_PROFILES,
   llmsTxt,
   renderPage,
   shippingDetails,
@@ -363,9 +365,11 @@ test('FAQ page: FAQPage JSON-LD matching the visible questions, canonical, lang'
 test('every page gets the contact footer; the sitemap lists the FAQ', () => {
   const html = renderPage(SHELL, productPage(SITE, product(), categories), SITE, SETTINGS);
   assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*instagram\.com\/dona_galleta.*facebook\.com\/donagalletashop/s);
-  assert.match(html, /<a href="https:\/\/www\.facebook\.com\/donagalletashop\/">Facebook<\/a>/);
+  assert.match(html, /<a href="https:\/\/www\.facebook\.com\/donagalletashop\/" rel="me">Facebook<\/a>/);
   assert.match(html, /<a href="\/nosotros">Sobre nosotras<\/a> · <a href="\/preguntas-frecuentes">/);
   assert.doesNotMatch(contactHtml({ contact_email: null, contact_phone: null }), /mailto|tel:/);
+  // The shop's own profiles, marked as such (like the standalone pages' footer).
+  for (const url of SOCIAL_PROFILES) assert.ok(contactHtml(SETTINGS).includes(`<a href="${url}" rel="me">`));
   assert.match(sitemapXml(SITE, categories, []), /<loc>https:\/\/www\.example\.es\/preguntas-frecuentes<\/loc>/);
 });
 
@@ -489,7 +493,7 @@ test('about page: title, canonical, content, photos and footer', () => {
   assert.match(html, /Ruth Gallego<\/strong><span class="member-role">Fundadora y producción/);
   assert.match(html, /Henar Sanz<\/strong><span class="member-role">Diseño y cocreación/);
   assert.match(html, /<p class="back"><a href="\/">Ver la tienda<\/a><\/p>/);
-  assert.match(html, /<footer>.*mailto:hola@example\.es.*tel:600000000.*Instagram.*Facebook.*href="\/nosotros"/s);
+  assert.match(html, /<footer class="site-footer">.*mailto:hola@example\.es.*tel:600000000.*href="\/nosotros".*Instagram.*Facebook/s);
 });
 
 test('about page JSON-LD: AboutPage about the Store, with founder and team', () => {
@@ -547,15 +551,85 @@ test('shipping details: delivery time matches the FAQ (3-7 working days + 24-48 
   assert.match(answer, /24-48 horas/);
 });
 
-test('FAQ page: the shared contact footer, kept at the bottom of tall screens', () => {
+test('FAQ and about pages: the app footer, kept at the bottom of tall screens', () => {
   const html = faqPage(SITE, FULL_SETTINGS);
-  assert.ok(html.includes(contactHtml(FULL_SETTINGS)));
-  assert.equal(html.match(/<footer>/g)?.length, 1);
-  assert.match(html, /<footer>.*mailto:hola@example\.es.*Instagram.*Facebook.*<a href="\/nosotros">Sobre nosotras<\/a> · <a href="\/preguntas-frecuentes">Preguntas frecuentes<\/a> · <a href="\/privacidad\.html">/s);
+  const footer = siteFooterHtml(FULL_SETTINGS);
+  assert.ok(html.includes(siteFooterHtml(FULL_SETTINGS, '/preguntas-frecuentes')));
+  assert.ok(aboutPage(SITE, SETTINGS).includes(siteFooterHtml(SETTINGS, '/nosotros')));
+  // The app's columns, in its order: wordmark, Contacto, Información, Síguenos.
+  assert.match(
+    footer,
+    /^<footer class="site-footer"><svg class="footer-stitch".*<p class="footer-wordmark">Doña Galleta<\/p><p>Diseñado y hecho a mano en España\.<\/p>.*<h2>Contacto<\/h2>.*mailto:hola@example\.es.*<h2 id="footer-info-heading">Información<\/h2><nav aria-labelledby="footer-info-heading"><ul><li><a href="\/nosotros">Sobre nosotras<\/a><\/li><li><a href="\/preguntas-frecuentes">Preguntas frecuentes<\/a><\/li><li><a href="\/privacidad\.html">Política de privacidad<\/a><\/li><\/ul><\/nav>.*<h2>Síguenos<\/h2>.*<\/footer>$/s,
+  );
+  // Síguenos: icon and name, opening the profiles.
+  for (const [name, url] of [['Instagram', 'https://www\\.instagram\\.com/dona_galleta/'], ['Facebook', 'https://www\\.facebook\\.com/donagalletashop/']]) {
+    assert.match(footer, new RegExp(`<a class="social" href="${url}" rel="me noopener" target="_blank"><svg class="social-icon" [^>]*aria-hidden="true"[^>]*>.*?</svg><span>${name}</span><span class="visually-hidden"> \\(se abre en una pestaña nueva\\)</span></a>`));
+  }
+  assert.match(html, /\.visually-hidden \{ position: absolute; width: 1px; height: 1px;[^}]*clip-path: inset\(50%\);/);
+  assert.doesNotMatch(siteFooterHtml({ contact_email: null, contact_phone: null }), /mailto|tel:/);
   for (const page of [html, aboutPage(SITE, SETTINGS)]) {
+    assert.equal(page.match(/<footer/g)?.length, 1);
+    // The old one-line footer is gone.
+    assert.doesNotMatch(page, /Contacto: /);
     assert.match(page, /body \{[^}]*display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;/);
     assert.match(page, /flex: 1 0 auto; width: 100%;/);
-    assert.match(page, /footer a \{ color: var\(--cream\); white-space: nowrap; \}/);
-    assert.match(page, /footer p \{ margin: 0 0 4px; line-height: 2; \}/);
+    // Each link (the phone number above all) on one line.
+    assert.match(page, /\.site-footer a \{ color: var\(--cream\); [^}]*white-space: nowrap; \}/);
+  }
+});
+
+test('FAQ and about pages: the app backdrop and type scale', () => {
+  for (const page of [faqPage(SITE, FULL_SETTINGS), aboutPage(SITE, SETTINGS)]) {
+    // StoreBackdrop: sage, sage at 18%, sageLight; forest crosses at 7% every 56 px, odd rows shifted.
+    assert.match(page, /linear-gradient\(var\(--sage\) 0, var\(--sage\) 18%, var\(--sage-light\) 100%\)/);
+    assert.match(page, /background: var\(--forest\); opacity: \.07;/);
+    assert.match(page, /mask: url\("data:image\/svg\+xml,[^"]*width='56' height='112'[^"]*"\) 0 0 \/ 56px 112px repeat/);
+    assert.doesNotMatch(page, /\/ 14px 14px/); // the old dense grid
+    // AppTheme: Raleway bodyLarge, Amatic SC displaySmall / headlineMedium.
+    assert.match(page, /body \{[^}]*font: 16px\/24px Raleway/);
+    assert.match(page, /h1 \{ font-size: 36px; line-height: 44px;/);
+    assert.match(page, /h2 \{ font-size: 28px; line-height: 36px;/);
+    assert.doesNotMatch(page, /clamp\(/);
+    // No colour outside the palette's variables.
+    const hexes = new Set(page.match(/#[0-9A-Fa-f]{6}\b/g));
+    assert.deepEqual([...hexes].sort(), ['#251E1B', '#37453B', '#3E2717', '#493C36', '#A5848D', '#B9C9BE', '#DCE5DF', '#EEE4E0', '#FFFFFF']);
+    assert.equal(page.match(/<h1>/g)?.length, 1);
+    assert.match(page, /<svg class="title-stitch" width="140"/);
+  }
+});
+
+test('FAQ and about pages: the footer marks the current page', () => {
+  assert.doesNotMatch(siteFooterHtml(FULL_SETTINGS), /aria-current/);
+  for (const [page, path] of [[aboutPage(SITE, SETTINGS), '/nosotros'], [faqPage(SITE, FULL_SETTINGS), '/preguntas-frecuentes']]) {
+    const footer = page.slice(page.indexOf('<footer'));
+    assert.equal(footer.match(/aria-current/g)?.length, 1);
+    assert.match(footer, new RegExp(`<a href="${path}" aria-current="page">`));
+  }
+});
+
+test('FAQ and about pages: footer layout as the app (nested Wrap) and touch-sized links', () => {
+  const footer = siteFooterHtml(FULL_SETTINGS);
+  // [wordmark | group of the three link columns].
+  assert.match(
+    footer,
+    /<div class="footer-columns"><div class="footer-brand">.*?<\/div><div class="footer-links"><div class="footer-column footer-contact">.*<h2>Síguenos<\/h2>.*<\/div><\/div><\/div><\/footer>$/s,
+  );
+  const page = faqPage(SITE, FULL_SETTINGS);
+  // Tablets: wordmark on top, the group centred; phones: stacked from the left.
+  assert.match(page, /@media \(max-width: 959px\) \{\s*\.footer-columns \{ flex-direction: column; align-items: center;[^}]*\}\s*\.footer-links \{ justify-content: center;/);
+  assert.match(page, /@media \(max-width: 599px\) \{\s*\.footer-columns \{ align-items: flex-start;[^}]*\}\s*\.footer-links \{ justify-content: flex-start;/);
+  // 24 px links with a mouse, 44 px on touch screens.
+  assert.match(page, /\.site-footer ul a \{ display: inline-flex; align-items: center; min-height: 24px; \}/);
+  assert.match(page, /@media \(pointer: coarse\) \{\s*\.site-footer ul a \{ min-height: 44px; \}/);
+});
+
+test('FAQ and about pages: one h1 and a heading outline without skipped levels', () => {
+  for (const page of [faqPage(SITE, FULL_SETTINGS), aboutPage(SITE, FULL_SETTINGS)]) {
+    const levels = [...page.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
+    assert.equal(levels.filter((level) => level === 1).length, 1);
+    assert.equal(levels[0], 1);
+    levels.forEach((level, i) => i && assert.ok(level <= levels[i - 1] + 1, `h${levels[i - 1]} then h${level}`));
+    // The footer's columns are top-level sections (h2), not nested under the last section of the page.
+    assert.match(page, /<footer class="site-footer">.*<h2>Contacto<\/h2>.*<h2 id="footer-info-heading">Información<\/h2>.*<h2>Síguenos<\/h2>.*<\/footer>/s);
   }
 });

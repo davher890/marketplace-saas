@@ -436,7 +436,8 @@ export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'cont
       `<a href="mailto:${escapeHtml(settings.contact_email)}">${escapeHtml(settings.contact_email)}</a>`,
     settings.contact_phone &&
       `<a href="tel:${escapeHtml(settings.contact_phone.replace(/\s/g, ''))}">${escapeHtml(settings.contact_phone)}</a>`,
-    ...SOCIAL_LINKS.map((link) => `<a href="${escapeHtml(link.url)}">${escapeHtml(link.name)}</a>`),
+    // rel="me": the shop's own profiles, as in siteFooterHtml and the `sameAs` data.
+    ...SOCIAL_LINKS.map((link) => `<a href="${escapeHtml(link.url)}" rel="me">${escapeHtml(link.name)}</a>`),
   ].filter(Boolean);
   return (
     `<footer><p><strong>${SHOP_NAME}</strong> · Diseñado y hecho a mano en España.</p>` +
@@ -445,6 +446,189 @@ export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'cont
     `<a href="/privacidad.html">Política de privacidad</a></p></footer>`
   );
 }
+
+// --- Standalone pages (/nosotros, /preguntas-frecuentes) ---------------------
+// They don't load Flutter, so they reproduce the app's look in CSS: the same
+// palette (AppColors), backdrop (StoreBackdrop), type scale (AppTheme) and
+// footer (_Footer in app/lib/features/shell/store_shell.dart).
+
+/**
+ * The app's StitchDivider (app/lib/widgets/decor.dart) as an inline SVG: a
+ * running stitch with a heart in the middle, in `currentColor`.
+ */
+export function stitchSvg(width: number, className: string): string {
+  const mid = width / 2;
+  const y = 8;
+  const dash = 7, gap = 5, heartRoom = 14, r = 3.2;
+  const lines: string[] = [];
+  for (let x = 0; x + dash < mid - heartRoom; x += dash + gap) lines.push(`M${x} ${y}h${dash}M${width - x} ${y}h-${dash}`);
+  const n = (v: number) => Number(v.toFixed(2));
+  return (
+    `<svg class="${className}" width="${width}" height="16" viewBox="0 0 ${width} 16" aria-hidden="true" focusable="false">` +
+    `<path d="${lines.join('')}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<circle cx="${n(mid - r)}" cy="${y - 1.5}" r="${r}" fill="currentColor"/>` +
+    `<circle cx="${n(mid + r)}" cy="${y - 1.5}" r="${r}" fill="currentColor"/>` +
+    `<path d="M${n(mid - 2 * r)} ${y - 0.5}H${n(mid + 2 * r)}L${mid} ${n(y + 2 * r + 0.5)}Z" fill="currentColor"/>` +
+    `</svg>`
+  );
+}
+
+/** Outline glyphs of the profiles, the same geometry as SocialIcon in app/lib/widgets/social_icons.dart. */
+const SOCIAL_ICONS: Record<string, string> = {
+  Instagram: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1.1" fill="currentColor" stroke="none"/>',
+  Facebook: '<circle cx="12" cy="12" r="9.2"/><path d="M15.5 7.5H14a2.5 2.5 0 0 0-2.5 2.5v11M9 13.2h6"/>',
+};
+
+function socialIcon(name: string): string {
+  return (
+    '<svg class="social-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SOCIAL_ICONS[name] ?? ''}</svg>`
+  );
+}
+
+/**
+ * The shop's footer on the standalone pages, as the app's: the wordmark, then
+ * Contacto, Información and Síguenos (grouped, as the app's nested Wrap).
+ * [currentPath] marks the Información link of the page being shown with
+ * `aria-current="page"`. Styled by [SITE_CSS].
+ */
+export function siteFooterHtml(
+  settings: Pick<ShopSettings, 'contact_email' | 'contact_phone'>,
+  currentPath?: string,
+): string {
+  const contact = [
+    settings.contact_email &&
+      `<li><a href="mailto:${escapeHtml(settings.contact_email)}">${escapeHtml(settings.contact_email)}</a></li>`,
+    settings.contact_phone &&
+      `<li><a href="tel:${escapeHtml(settings.contact_phone.replace(/\s/g, ''))}">${escapeHtml(settings.contact_phone)}</a></li>`,
+  ].filter(Boolean);
+  const info = [
+    [ABOUT_PATH, 'Sobre nosotras'],
+    [FAQ_PATH, 'Preguntas frecuentes'],
+    ['/privacidad.html', 'Política de privacidad'],
+  ].map(
+    ([href, label]) =>
+      `<li><a href="${href}"${href === currentPath ? ' aria-current="page"' : ''}>${label}</a></li>`,
+  );
+  // They open in a new tab: say so to screen readers too.
+  const social = SOCIAL_LINKS.map(
+    (link) =>
+      `<li><a class="social" href="${escapeHtml(link.url)}" rel="me noopener" target="_blank">` +
+      `${socialIcon(link.name)}<span>${escapeHtml(link.name)}</span>` +
+      `<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a></li>`,
+  );
+  const column = (heading: string, items: string[], className = 'footer-column') =>
+    `<div class="${className}"><h2>${heading}</h2><ul>${items.join('')}</ul></div>`;
+  return (
+    `<footer class="site-footer">${stitchSvg(240, 'footer-stitch')}<div class="footer-columns">` +
+    `<div class="footer-brand"><p class="footer-wordmark">${SHOP_NAME}</p><p>Diseñado y hecho a mano en España.</p></div>` +
+    `<div class="footer-links">` +
+    column('Contacto', contact as string[], 'footer-column footer-contact') +
+    // The site's pages: a navigation landmark named by its heading.
+    `<div class="footer-column"><h2 id="footer-info-heading">Información</h2>` +
+    `<nav aria-labelledby="footer-info-heading"><ul>${info.join('')}</ul></nav></div>` +
+    column('Síguenos', social) +
+    `</div></div></footer>`
+  );
+}
+
+/** The faint cross-stitch of the app's backdrop: crosses every 56 px, odd rows shifted half a step. */
+const CROSSES =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='112'%3E%3Cpath d='M25 25l6 6m0-6l-6 6M-3 81l6 6m0-6l-6 6M53 81l6 6m0-6l-6 6' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E\")";
+
+/**
+ * What the standalone pages share with the app: palette (AppColors), page
+ * backdrop (StoreBackdrop), type scale (AppTheme: Material 3 sizes, Raleway
+ * body, Amatic SC headings) and the footer ([siteFooterHtml]).
+ */
+export const SITE_CSS = `
+    :root { --sage: #B9C9BE; --sage-light: #DCE5DF; --forest: #37453B; --cream: #EEE4E0;
+            --cocoa: #493C36; --chocolate: #3E2717; --ink: #251E1B; --mauve: #A5848D; --surface: #FFFFFF;
+            --hand: "Amatic SC", cursive; }
+    * { box-sizing: border-box; }
+    html { background: var(--sage); }
+    /* A column as tall as the screen: the footer stays at the bottom. Body
+       text is the app's bodyLarge: Raleway 16/24, ink. */
+    body { margin: 0; color: var(--ink); font: 16px/24px Raleway, Georgia, serif; letter-spacing: .5px;
+           display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    /* The app's backdrop, fixed behind the content like the app's (it doesn't
+       scroll): sage fading into sageLight, under sparse forest crosses at 7%.
+       The crosses are a mask over a palette colour, so no hex in the SVG. */
+    body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    body::before { background: linear-gradient(var(--sage) 0, var(--sage) 18%, var(--sage-light) 100%); }
+    body::after { background: var(--forest); opacity: .07;
+                  -webkit-mask: ${CROSSES} 0 0 / 56px 112px repeat; mask: ${CROSSES} 0 0 / 56px 112px repeat; }
+    a { color: var(--forest); }
+    a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; border-radius: 6px; }
+    /* Read by screen readers, not shown. */
+    .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+                       clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+    p { margin: 0 0 8px; }
+    /* Headings as the app's text theme: Amatic SC 700, chocolate, 1.2 px tracking.
+       h1 = displaySmall (36/44), h2 = headlineMedium (28/36), h3 = headlineSmall (24/32). */
+    h1, h2, h3 { font-family: var(--hand); font-weight: 700; letter-spacing: 1.2px; color: var(--chocolate); }
+    h1 { font-size: 36px; line-height: 44px; margin: 0; }
+    h2 { font-size: 28px; line-height: 36px; margin: 0 0 8px; }
+    h3 { font-size: 24px; line-height: 32px; margin: 0 0 4px; }
+    /* The page title's stitch, as SectionTitle's (StitchDivider 140, mauve). */
+    .title-stitch { display: block; margin: 4px auto 0; color: var(--mauve); }
+    .site-header { text-align: center; padding: 20px 16px 8px; }
+    /* The wordmark: AppTheme.wordmark (Sacramento, 48). */
+    .wordmark { font: 48px/1.2 Sacramento, cursive; letter-spacing: 0; color: var(--chocolate); text-decoration: none; }
+    /* The app's FilledButton: forest, cream labelLarge (14/20, 600). */
+    .back { text-align: center; margin-top: 28px; }
+    .back a { display: inline-block; background: var(--forest); color: var(--cream); text-decoration: none;
+              padding: 16px 24px; border-radius: 999px; font-size: 14px; line-height: 20px; font-weight: 600;
+              letter-spacing: .1px; box-shadow: 0 6px 14px rgb(62 39 23 / 14%); }
+    .back a:hover { background: var(--chocolate); }
+
+    /* Footer: the app's _Footer. Cocoa, a cream stitch along the top, then
+       columns 64 px apart that wrap (Flutter's Wrap), top-aligned so the
+       headings share a line. Text is bodyMedium (14/20) in cream; headings
+       headlineMedium in cream. */
+    .site-footer { margin-top: 64px; background: var(--cocoa); color: var(--cream); padding: 12px 24px 32px;
+                   font-size: 14px; line-height: 20px; letter-spacing: .25px; }
+    .footer-stitch { display: block; margin: 0 auto 20px; color: var(--cream); }
+    /* The app's nested Wrap: [wordmark | the three link columns as a group]. */
+    .footer-columns { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+                      gap: 24px 64px; max-width: 1100px; margin: 0 auto; }
+    .footer-links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 64px; }
+    /* When they don't fit in a row (tablets), the wordmark goes on top and the
+       three link columns stay together, centred below it: no column left
+       alone on a second row. */
+    @media (max-width: 959px) {
+      .footer-columns { flex-direction: column; align-items: center; text-align: center; }
+      .footer-links { justify-content: center; text-align: left; }
+    }
+    /* Phones: everything stacked, from the left edge. */
+    @media (max-width: 599px) {
+      .footer-columns { align-items: flex-start; text-align: left; }
+      .footer-links { justify-content: flex-start; }
+    }
+    .site-footer p { margin: 0; }
+    .site-footer .footer-wordmark { font: 40px/1.2 Sacramento, cursive; letter-spacing: 0; margin-bottom: 4px; }
+    .site-footer h2 { color: var(--cream); margin: 0 0 8px; }
+    /* Links 24 px tall back to back: the app's 20 px lines 4 px apart, but
+       the whole step is clickable (WCAG 2.5.8 target size). */
+    .site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; }
+    .site-footer ul a { display: inline-flex; align-items: center; min-height: 24px; }
+    /* On touch screens, 44 px tall (Apple's / WCAG 2.5.5 size), still back to back. */
+    @media (pointer: coarse) {
+      .site-footer ul a { min-height: 44px; }
+    }
+    /* Keep each link (the phone number above all) on one line. */
+    .site-footer a { color: var(--cream); text-decoration-color: var(--cream); white-space: nowrap; }
+    .site-footer a:focus-visible { outline-color: var(--cream); }
+    /* Plain text in the app; links here, underlined only on hover. */
+    .footer-contact a { text-decoration: none; }
+    .footer-contact a:hover { text-decoration: underline; }
+    .site-footer .social { display: inline-flex; align-items: center; gap: 8px; }
+    .social-icon { flex: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .site-footer .social .social-icon { transition: transform 200ms ease; }
+      .site-footer .social:hover .social-icon, .site-footer .social:focus-visible .social-icon { transform: rotate(-8deg) scale(1.1); }
+    }
+`;
 
 export function renderPage(
   shell: string,
