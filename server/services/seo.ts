@@ -5,6 +5,7 @@ import { ABOUT_PATH, aboutPage } from './about';
 import { FAQ_PATH, faqHtml, faqPage, faqs, type FaqSettings } from './faq';
 import { PRIVACY_PATH, PRIVACY_UPDATED, privacyPage } from './privacy';
 import { getSettings, internationalPhone, type ShopSettings } from './settings';
+import { INFO_LINKS, SOCIAL_LINKS } from './siteLinks';
 
 export { internationalPhone };
 
@@ -23,7 +24,7 @@ export { internationalPhone };
  *
  * The Cloudflare Worker (worker/index.ts) sends `/`, `/c/:slug`,
  * `/product/:slug`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`,
- * `/preguntas-frecuentes` and `/nosotros` here.
+ * `/preguntas-frecuentes`, `/nosotros` and `/privacidad` here.
  */
 
 export const SHOP_NAME = 'Doña Galleta';
@@ -49,11 +50,8 @@ type Category = {
 export type SeoSettings = FaqSettings &
   Pick<ShopSettings, 'contact_email' | 'contact_phone' | 'shipping_flat_cents' | 'free_shipping_threshold_cents'>;
 
-/** The shop's profiles elsewhere, with the name shown in links. */
-export const SOCIAL_LINKS: { name: string; url: string }[] = [
-  { name: 'Instagram', url: 'https://www.instagram.com/dona_galleta/' },
-  { name: 'Facebook', url: 'https://www.facebook.com/donagalletashop/' },
-];
+/** The shop's profiles elsewhere (shared/site_links.json, also read by the app). */
+export { SOCIAL_LINKS };
 
 /** The profiles' addresses (schema.org `sameAs`): they tie the site to the brand for search engines. */
 export const SOCIAL_PROFILES = SOCIAL_LINKS.map((link) => link.url);
@@ -443,15 +441,17 @@ export function contactHtml(settings: Pick<ShopSettings, 'contact_email' | 'cont
   return (
     `<footer><p><strong>${SHOP_NAME}</strong> · Diseñado y hecho a mano en España.</p>` +
     `<p>Contacto: ${items.join(' · ')}</p>` +
-    `<p><a href="${ABOUT_PATH}">Sobre nosotras</a> · <a href="${FAQ_PATH}">Preguntas frecuentes</a> · ` +
-    `<a href="${PRIVACY_PATH}">Política de privacidad</a></p></footer>`
+    // The pages of the footer's Información (the app's own footer has the cookies button).
+    `<p>${INFO_LINKS.filter((link) => !link.action)
+      .map((link) => `<a href="${escapeHtml(link.path)}">${escapeHtml(link.label)}</a>`)
+      .join(' · ')}</p></footer>`
   );
 }
 
-// --- Standalone pages (/nosotros, /preguntas-frecuentes, /privacidad.html) -----
+// --- Standalone pages (/nosotros, /preguntas-frecuentes, /privacidad) ----------
 // They don't load Flutter, so they reproduce the app's look in CSS: the same
 // palette (AppColors), backdrop (StoreBackdrop), type scale (AppTheme) and
-// footer (_Footer in app/lib/features/shell/store_shell.dart).
+// footer (SiteFooter in app/lib/widgets/site_footer.dart).
 
 /**
  * The app's StitchDivider (app/lib/widgets/decor.dart) as an inline SVG: a
@@ -503,13 +503,15 @@ export function siteFooterHtml(
     settings.contact_phone &&
       `<li><a href="tel:${escapeHtml(settings.contact_phone.replace(/\s/g, ''))}">${escapeHtml(settings.contact_phone)}</a></li>`,
   ].filter(Boolean);
-  const info = [
-    [ABOUT_PATH, 'Sobre nosotras'],
-    [FAQ_PATH, 'Preguntas frecuentes'],
-    [PRIVACY_PATH, 'Política de privacidad'],
-  ].map(
-    ([href, label]) =>
-      `<li><a href="${href}"${href === currentPath ? ' aria-current="page"' : ''}>${label}</a></li>`,
+  // The same links as the app's footer (shared/site_links.json). Cookies goes
+  // to the shop, which reopens its cookie banner for `/?cookies`: an action,
+  // not a page, so nofollow keeps crawlers off that copy of the home page
+  // (its canonical is `/` anyway).
+  const info = INFO_LINKS.map(
+    (link) =>
+      `<li><a href="${escapeHtml(link.path)}"${link.action ? ' rel="nofollow"' : ''}` +
+      `${link.path === currentPath ? ' aria-current="page"' : ''}>` +
+      `${escapeHtml(link.label)}</a></li>`,
   );
   // They open in a new tab: say so to screen readers too.
   const social = SOCIAL_LINKS.map(
@@ -583,7 +585,7 @@ export const SITE_CSS = `
               letter-spacing: .1px; box-shadow: 0 6px 14px rgb(62 39 23 / 14%); }
     .back a:hover { background: var(--chocolate); }
 
-    /* Footer: the app's _Footer. Cocoa, a cream stitch along the top, then
+    /* Footer: the app's SiteFooter. Cocoa, a cream stitch along the top, then
        columns 64 px apart that wrap (Flutter's Wrap), top-aligned so the
        headings share a line. Text is bodyMedium (14/20) in cream; headings
        headlineMedium in cream. */
@@ -594,6 +596,9 @@ export const SITE_CSS = `
     .footer-columns { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
                       gap: 24px 64px; max-width: 1100px; margin: 0 auto; }
     .footer-links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 64px; }
+    /* Never wider than the footer: stacked, the link group still wraps its
+       columns (as the app's Wrap) instead of running off a phone's screen. */
+    .footer-columns > * { max-width: 100%; }
     /* When they don't fit in a row (tablets), the wordmark goes on top and the
        three link columns stay together, centred below it: no column left
        alone on a second row. */
@@ -607,22 +612,31 @@ export const SITE_CSS = `
       .footer-links { justify-content: flex-start; }
     }
     .site-footer p { margin: 0; }
-    .site-footer .footer-wordmark { font: 40px/1.2 Sacramento, cursive; letter-spacing: 0; margin-bottom: 4px; }
+    /* AppTheme.wordmark(size: 40): weight 600 (Sacramento has only 400, so
+       both Flutter and the browser embolden it) and the font's own line
+       height, as Flutter's Text. */
+    .site-footer .footer-wordmark { font: 600 40px/normal Sacramento, cursive; letter-spacing: 0; margin-bottom: 4px; }
     .site-footer h2 { color: var(--cream); margin: 0 0 8px; }
     /* Links 24 px tall back to back: the app's 20 px lines 4 px apart, but
        the whole step is clickable (WCAG 2.5.8 target size). */
     .site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; }
+    /* Flex items, not inline boxes: no line box around the links, so a row
+       with an icon is exactly as tall as one without. */
+    .site-footer li { display: flex; }
     .site-footer ul a { display: inline-flex; align-items: center; min-height: 24px; }
-    /* On touch screens, 44 px tall (Apple's / WCAG 2.5.5 size), still back to back. */
-    @media (pointer: coarse) {
+    /* On touch screens and phones (under 600 px, as the app), 44 px tall
+       (Apple's / WCAG 2.5.5 size), still back to back. */
+    @media (pointer: coarse), (max-width: 599px) {
       .site-footer ul a { min-height: 44px; }
     }
     /* Keep each link (the phone number above all) on one line. */
     .site-footer a { color: var(--cream); text-decoration-color: var(--cream); white-space: nowrap; }
     .site-footer a:focus-visible { outline-color: var(--cream); }
-    /* Plain text in the app; links here, underlined only on hover. */
-    .footer-contact a { text-decoration: none; }
-    .footer-contact a:hover { text-decoration: underline; }
+    /* The page being shown: a thicker, dashed underline, like the footer's
+       running stitch, so the visitor sees where they are. Same width as the
+       other links (no bold), so the columns sit as on every other page. */
+    .site-footer a[aria-current="page"] { text-decoration-style: dashed; text-decoration-thickness: 2px;
+                                          text-underline-offset: 4px; }
     .site-footer .social { display: inline-flex; align-items: center; gap: 8px; }
     .social-icon { flex: none; }
     @media (prefers-reduced-motion: no-preference) {

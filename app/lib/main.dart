@@ -34,6 +34,11 @@ Future<void> main() async {
     }
   }
 
+  // `/?cookies` (the standalone pages' "Cookies" link) opens the cookie
+  // banner; the parameter is then dropped from the address bar.
+  final cookiesLink = Uri.base.queryParameters.containsKey('cookies');
+  if (cookiesLink) clearUrlQueryParameter('cookies');
+
   final pushEnabled = await initPushNotifications();
   runApp(
     ProviderScope(
@@ -42,6 +47,7 @@ Future<void> main() async {
         sessionStoreProvider.overrideWithValue(store),
         initialSessionProvider.overrideWithValue(session),
         authLinkProvider.overrideWithValue(link),
+        cookiesLinkProvider.overrideWithValue(cookiesLink),
       ],
       child: const DonaGalletaApp(),
     ),

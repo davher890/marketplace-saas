@@ -319,8 +319,9 @@ The site runs on Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)). The Wo
 ([`worker/index.ts`](worker/index.ts)) answers `/api/*`, `/`, the category and product
 pages, the FAQ and about pages, the sitemap, `robots.txt` and `llms.txt`. The Flutter
 app's files are served by Cloudflare directly (free, not counted as Worker requests).
-`/nosotros/` and `/preguntas-frecuentes/` redirect (301) to the same address without
-the slash, keeping the query string. Any other URL
+`/nosotros/`, `/preguntas-frecuentes/` and `/privacidad/` redirect (301) to the same
+address without the slash, and the privacy policy's former address `/privacidad.html`
+to `/privacidad`, keeping the query string (browsers keep the `#fragment`). Any other URL
 reaches the Worker too: the app's routes (such as `/cart`) get `app.html`, and
 unknown addresses a 404 page. Both add the same security headers (`worker/_headers`
 for the files; a test keeps them equal).
@@ -386,9 +387,12 @@ value until the next upload.
 
 - Icon `app/store/play/icon-512.png` and feature graphic `app/store/play/feature-graphic.png`.
   Screenshots: at least 2 phone screenshots.
-- Privacy policy URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html`
+- Privacy policy URL: `https://shop.xn--doagalleta-u9a.es/privacidad`
   (rendered by the Worker, [`server/services/privacy.ts`](server/services/privacy.ts)).
-- Account deletion URL: `https://shop.xn--doagalleta-u9a.es/privacidad.html#eliminar-cuenta`.
+- Account deletion URL: `https://shop.xn--doagalleta-u9a.es/privacidad#eliminar-cuenta`.
+  **Update both URLs in Play Console** to these `/privacidad` addresses: the former
+  `/privacidad.html` ones (which the listing may still have) redirect there with a
+  301 and keep working meanwhile.
   Users can also delete their account from *Mi perfil*.
 - Data safety form:
   - Collected: email, name, phone, address, purchase history and "other user content"
@@ -438,7 +442,9 @@ How it works:
 The web app loads Google Tag Manager, and Google Analytics 4 is set up inside it.
 Tag Manager only loads after the visitor accepts analytics cookies in the app's
 banner (Spanish law requires asking first), and Google Consent Mode v2 starts with
-everything denied. Without `GTM_ID`, nothing is loaded and no banner is shown. The
+everything denied. Visitors can reopen the banner from the footer's *Cookies* link
+(on the standalone pages it goes to `/?cookies`, which opens the shop with the banner
+shown and then drops the parameter from the address). Without `GTM_ID`, nothing is loaded and no banner is shown. The
 Android app has no analytics.
 
 1. **Google Analytics**: create a GA4 property with a *Web* data stream for
@@ -540,9 +546,10 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
   Store, founder and team). Its photos are static files in
   [`app/web/nosotros/`](app/web/nosotros/); only the exact `/nosotros` path runs the
   Worker (`run_worker_first` in `wrangler.jsonc`).
-- `/privacidad.html` (the privacy policy, [`server/services/privacy.ts`](server/services/privacy.ts))
-  keeps its `.html` address because Google Play, the cookie banner and the app link to
-  it; `run_worker_first` sends it to the Worker. The contact email and phone come from
+- `/privacidad` (the privacy policy, [`server/services/privacy.ts`](server/services/privacy.ts)).
+  Its former static address `/privacidad.html`, which Google Play links to, and
+  `/privacidad/` redirect (301) to it, keeping the query string; `run_worker_first`
+  sends all three to the Worker. The contact email and phone come from
   the shop settings; with no email set it shows the shop's former address
   (`FALLBACK_CONTACT_EMAIL`), with no phone it leaves the phone line out. When the
   policy's wording changes, update the visible date (*Última actualización*) and
@@ -552,9 +559,21 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
   its palette, page background (sage to sageLight with faint cross-stitches) and type
   scale, and `siteFooterHtml` its footer (wordmark, *Contacto*, *Información* and
   *Síguenos* with the Instagram and Facebook profiles). The app's own footer
-  (`_Footer` in [`store_shell.dart`](app/lib/features/shell/store_shell.dart), icons
-  in [`social_icons.dart`](app/lib/widgets/social_icons.dart)) has the same columns, so
-  a change to one should be made in the other too.
+  (`SiteFooter` in [`site_footer.dart`](app/lib/widgets/site_footer.dart), icons
+  in [`social_icons.dart`](app/lib/widgets/social_icons.dart)) has the same columns;
+  a change to the layout of one should be made in the other too.
+- **The footer's links are one list for the whole site**:
+  [`shared/site_links.json`](shared/site_links.json) has the *Información* links
+  (label and path, in order) and the *Síguenos* profiles (name and URL). The server
+  reads it directly ([`server/services/siteLinks.ts`](server/services/siteLinks.ts):
+  `INFO_LINKS`, `SOCIAL_LINKS`, also used for schema.org `sameAs` and `llms.txt`); the
+  app reads [`app/lib/core/site_links.g.dart`](app/lib/core/site_links.g.dart)
+  (`siteInfoLinks`, `siteSocialLinks`), generated from it. After editing the JSON run
+  `npm run gen:site-links` and commit both files; `npm test` fails while the Dart
+  file is out of date. The *Cookies* entry (`"action": "cookies"`) reopens the cookie
+  banner: in the app it's a button, on the standalone pages a link to `/?cookies`,
+  which opens the shop with the banner shown. A new social network also needs its
+  icon (`SOCIAL_ICONS` in `seo.ts` and `social_icons.dart`).
 - Products carry shipping and return data, kept in sync with the FAQ answers:
   standard shipping to the peninsula with the delivery time (3–7 working days to make,
   1–2 days in transit), `doesNotShip` for Baleares, Canarias, Ceuta and Melilla
@@ -686,5 +705,6 @@ in Spanish.
 
 ```bash
 npm run typecheck && npm test                  # API
+npm run gen:site-links                         # after editing shared/site_links.json
 cd app && flutter analyze && flutter test      # Flutter
 ```

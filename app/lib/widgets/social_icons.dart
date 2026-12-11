@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// The shop's profiles elsewhere. Same addresses as `SOCIAL_LINKS` in
-/// server/services/seo.ts (the standalone pages' footer and the SEO data).
+/// The networks the footer has an icon for. The profiles themselves (name
+/// and address) are `siteSocialLinks` in core/site_links.g.dart, generated
+/// from shared/site_links.json like the standalone pages' footer.
 enum SocialNetwork {
-  instagram('Instagram', 'https://www.instagram.com/dona_galleta/'),
-  facebook('Facebook', 'https://www.facebook.com/donagalletashop/');
+  instagram,
+  facebook;
 
-  const SocialNetwork(this.label, this.url);
-
-  final String label;
-  final String url;
+  /// The network for a `siteSocialLinks` name (e.g. `Instagram`), or null
+  /// when there is no icon for it.
+  static SocialNetwork? named(String name) {
+    final key = name.toLowerCase();
+    for (final network in values) {
+      if (network.name == key) return network;
+    }
+    return null;
+  }
 }
 
 /// A simple outline glyph of [network], drawn on a 24×24 grid. The same

@@ -34,23 +34,32 @@ export function apiPath(pathname: string): string | null {
   if (pathname === '/preguntas-frecuentes') return 'seo/faq';
   // Only the page: its photos (/nosotros/*.jpg) are static files.
   if (pathname === '/nosotros') return 'seo/about';
-  // Keeps its old static address (Google Play and the cookie banner link to it).
-  if (pathname === '/privacidad.html') return 'seo/privacy';
+  if (pathname === '/privacidad') return 'seo/privacy';
   return null;
 }
 
-/** Standalone pages that also get visits with a trailing slash. */
-const SLASH_REDIRECTS = ['/nosotros/', '/preguntas-frecuentes/'];
+/**
+ * Addresses that moved, to their page's one address: the standalone pages
+ * with a trailing slash, and the privacy policy's former static file
+ * (Google Play and older app versions link to /privacidad.html).
+ */
+const REDIRECTS: Record<string, string> = {
+  '/nosotros/': '/nosotros',
+  '/preguntas-frecuentes/': '/preguntas-frecuentes',
+  '/privacidad/': '/privacidad',
+  '/privacidad.html': '/privacidad',
+};
 
 /**
  * Where to send [url] permanently (301) so each page has one address:
- * `/nosotros/` → `/nosotros`, keeping the query string. Null otherwise.
- * Only exact paths: `/nosotros/cabecera.jpg` is a static file.
+ * `/nosotros/` → `/nosotros`, `/privacidad.html` → `/privacidad`, keeping the
+ * query string (browsers keep the #fragment). Null otherwise. Only exact
+ * paths: `/nosotros/cabecera.jpg` is a static file.
  */
 export function slashRedirect(url: URL): string | null {
-  if (!SLASH_REDIRECTS.includes(url.pathname)) return null;
+  if (!Object.hasOwn(REDIRECTS, url.pathname)) return null;
   const target = new URL(url);
-  target.pathname = url.pathname.slice(0, -1);
+  target.pathname = REDIRECTS[url.pathname];
   return target.toString();
 }
 
@@ -71,7 +80,9 @@ export function isAppRoute(pathname: string): boolean {
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const redirect = slashRedirect(url);
-  if (redirect) return new Response(null, { status: 301, headers: { Location: redirect } });
+  // A day in caches: permanent for search engines, yet browsers don't keep it
+  // forever if an address ever changes again.
+  if (redirect) return new Response(null, { status: 301, headers: { Location: redirect, 'Cache-Control': 'public, max-age=86400' } });
   const path = apiPath(url.pathname);
   if (path !== null) {
     url.searchParams.set('__path', path);

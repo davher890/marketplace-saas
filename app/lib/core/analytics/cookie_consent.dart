@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../env.dart';
+import '../site_pages.dart';
 import '../theme.dart';
 import 'analytics_bridge.dart';
 
@@ -29,6 +28,11 @@ final cookieConsentProvider =
       CookieConsentNotifier.new,
     );
 
+/// Whether the site was opened with `?cookies` (e.g. `/?cookies`, the
+/// "Cookies" link of the standalone pages' footer): the banner then opens
+/// straight away, as the shop's own "Cookies" link does. Set in main.dart.
+final cookiesLinkProvider = Provider<bool>((ref) => false);
+
 /// Whether to show the banner (no choice yet, or reopened from the footer).
 final cookieBannerVisibleProvider = Provider<bool>(
   (ref) => ref.watch(cookieConsentProvider) == CookieConsent.undecided,
@@ -40,6 +44,8 @@ class CookieConsentNotifier extends Notifier<CookieConsent> {
   @override
   CookieConsent build() {
     if (!_store.available) return CookieConsent.denied;
+    // Opened from a "Cookies" link: ask again, as [reopen] does.
+    if (ref.read(cookiesLinkProvider)) return CookieConsent.undecided;
     return switch (_store.stored) {
       'granted' => CookieConsent.granted,
       'denied' => CookieConsent.denied,
@@ -112,9 +118,8 @@ class CookieBanner extends ConsumerWidget {
                       runSpacing: 4,
                       children: [
                         TextButton(
-                          onPressed: () => launchUrl(
-                            Env.sitePage('privacidad.html#cookies'),
-                          ),
+                          onPressed: () =>
+                              openSitePageInNewTab('/privacidad#cookies'),
                           child: const Text('Más información'),
                         ),
                         OutlinedButton(

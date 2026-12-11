@@ -1,0 +1,12 @@
+{
+  "info": [
+    { "label": "Sobre nosotras", "path": "/nosotros" },
+    { "label": "Preguntas frecuentes", "path": "/preguntas-frecuentes" },
+    { "label": "Política de privacidad", "path": "/privacidad" },
+    { "label": "Cookies", "path": "/?cookies", "action": "cookies" }
+  ],
+  "social": [
+    { "name": "Instagram", "url": "https://www.instagram.com/dona_galleta/" },
+    { "name": "Facebook", "url": "https://www.facebook.com/donagalletashop/" }
+  ]
+}

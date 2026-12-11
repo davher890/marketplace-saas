@@ -1,3 +1,5 @@
+import 'package:dona_galleta/core/analytics/cookie_consent.dart';
+import 'package:dona_galleta/core/site_links.g.dart';
 import 'package:dona_galleta/core/site_pages.dart';
 import 'package:dona_galleta/features/shell/store_shell.dart';
 import 'package:dona_galleta/models/shop_settings.dart';
@@ -6,12 +8,14 @@ import 'package:dona_galleta/widgets/social_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   Future<void> pumpFooter(
     WidgetTester tester, {
     required double width,
     TargetPlatform platform = TargetPlatform.android,
+    bool analytics = false,
   }) async {
     tester.view.physicalSize = Size(width, 1200);
     tester.view.devicePixelRatio = 1;
@@ -19,6 +23,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          analyticsConsentStoreProvider.overrideWithValue(
+            _FakeConsentStore(available: analytics),
+          ),
           shopSettingsProvider.overrideWith(
             (ref) async => const ShopSettings(
               shippingFlatCents: 600,
@@ -29,7 +36,14 @@ void main() {
         ],
         child: MaterialApp(
           theme: ThemeData(platform: platform),
-          home: const Scaffold(body: StorePage(child: SizedBox(height: 100))),
+          home: const Scaffold(
+            body: Stack(
+              children: [
+                StorePage(child: SizedBox(height: 100)),
+                CookieBanner(),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -37,7 +51,7 @@ void main() {
   }
 
   for (final width in [375.0, 1280.0]) {
-    testWidgets('the footer links Instagram and Facebook (${width}px)', (
+    testWidgets('the footer links the shared social profiles (${width}px)', (
       tester,
     ) async {
       await pumpFooter(tester, width: width);
@@ -60,29 +74,22 @@ void main() {
         );
       }
 
-      for (final network in SocialNetwork.values) {
-        expect(find.text(network.label), findsOneWidget);
+      for (final link in siteSocialLinks) {
+        expect(find.text(link.name), findsOneWidget);
         expect(
           find.byWidgetPredicate(
-            (w) => w is SocialIcon && w.network == network,
+            (w) =>
+                w is SocialIcon && w.network == SocialNetwork.named(link.name),
           ),
           findsOneWidget,
         );
         expect(
           find.bySemanticsLabel(
-            '${network.label} de Doña Galleta (se abre en una pestaña nueva)',
+            '${link.name} de Doña Galleta (se abre en una pestaña nueva)',
           ),
           findsOneWidget,
         );
       }
-      expect(
-        SocialNetwork.instagram.url,
-        'https://www.instagram.com/dona_galleta/',
-      );
-      expect(
-        SocialNetwork.facebook.url,
-        'https://www.facebook.com/donagalletashop/',
-      );
     });
   }
 
@@ -93,7 +100,9 @@ void main() {
       'Sobre nosotras',
       'Preguntas frecuentes',
       'Política de privacidad',
-      ...SocialNetwork.values.map((n) => n.label),
+      'hola@example.es',
+      '600 000 000',
+      ...siteSocialLinks.map((l) => l.name),
     ]) {
       final link = find.ancestor(
         of: find.text(label),
@@ -151,6 +160,21 @@ void main() {
     expect(group.center.dx, closeTo(384, 1));
   });
 
+  // Below 960 px the wordmark goes on top even when the row would fit (as
+  // the pages' `flex-direction: column`): the test font is scaled down so
+  // that it would.
+  testWidgets('footer: wordmark on top up to 959 px, even with room', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpFooter(tester, width: 950);
+    final brand = tagline(tester), group = linkGroup(tester);
+    expect(brand.bottom, lessThan(group.top));
+    expect(brand.center.dx, closeTo(475, 1));
+    expect(group.center.dx, closeTo(475, 1));
+  });
+
   testWidgets('footer: from the left on phones (375 px)', (tester) async {
     await pumpFooter(tester, width: 375);
     final brand = tagline(tester), group = linkGroup(tester);
@@ -175,14 +199,55 @@ void main() {
     expect(group.right, closeTo(1280 - (1280 - 1100) / 2, 1));
   });
 
-  testWidgets('the shop\'s own pages open in the same tab', (tester) async {
-    final opened = <(String, String?)>[];
+  /// Records what the footer opens instead of opening it.
+  List<(String, String?, LaunchMode)> recordOpened() {
+    final opened = <(String, String?, LaunchMode)>[];
     final saved = urlOpener;
-    urlOpener = (url, {webOnlyWindowName}) async {
-      opened.add((url.path, webOnlyWindowName));
-      return true;
-    };
+    urlOpener =
+        (url, {webOnlyWindowName, mode = LaunchMode.platformDefault}) async {
+          opened.add((url.toString(), webOnlyWindowName, mode));
+          return true;
+        };
     addTearDown(() => urlOpener = saved);
+    return opened;
+  }
+
+  testWidgets('Información lists the shared links, in order', (tester) async {
+    await pumpFooter(tester, width: 1280, analytics: true);
+    expect(siteInfoLinks.map((l) => l.label), [
+      'Sobre nosotras',
+      'Preguntas frecuentes',
+      'Política de privacidad',
+      'Cookies',
+    ]);
+    final ys = [
+      for (final link in siteInfoLinks)
+        tester.getTopLeft(find.text(link.label)).dy,
+    ];
+    for (var i = 1; i < ys.length; i++) {
+      expect(ys[i], greaterThan(ys[i - 1]), reason: siteInfoLinks[i].label);
+    }
+  });
+
+  testWidgets('no Cookies link without analytics', (tester) async {
+    await pumpFooter(tester, width: 1280);
+    expect(find.text('Política de privacidad'), findsOneWidget);
+    expect(find.text('Cookies'), findsNothing);
+  });
+
+  testWidgets('the Cookies link reopens the banner', (tester) async {
+    final opened = recordOpened();
+    await pumpFooter(tester, width: 1280, analytics: true);
+    expect(find.text('Aceptar'), findsNothing);
+    await tester.ensureVisible(find.text('Cookies'));
+    await tester.tap(find.text('Cookies'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aceptar'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('the shop\'s own pages open in the same tab', (tester) async {
+    final opened = recordOpened();
     await pumpFooter(tester, width: 1280, platform: TargetPlatform.macOS);
     for (final label in [
       'Sobre nosotras',
@@ -192,10 +257,59 @@ void main() {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
     }
+    expect(
+      [for (final (url, window, _) in opened) (Uri.parse(url).path, window)],
+      [
+        ('/nosotros', '_self'),
+        ('/preguntas-frecuentes', '_self'),
+        ('/privacidad', '_self'),
+      ],
+    );
+  });
+
+  testWidgets('email and phone open the mail app and the phone', (
+    tester,
+  ) async {
+    final opened = recordOpened();
+    await pumpFooter(tester, width: 1280, platform: TargetPlatform.macOS);
+    for (final label in ['hola@example.es', '600 000 000']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+    }
+    expect(
+      [for (final (url, _, _) in opened) url],
+      ['mailto:hola@example.es', 'tel:600000000'],
+    );
+  });
+
+  testWidgets('social links open the shared URLs in a new tab', (tester) async {
+    final opened = recordOpened();
+    await pumpFooter(tester, width: 1280, platform: TargetPlatform.macOS);
+    for (final link in siteSocialLinks) {
+      await tester.ensureVisible(find.text(link.name));
+      await tester.tap(find.text(link.name));
+    }
     expect(opened, [
-      ('/nosotros', '_self'),
-      ('/preguntas-frecuentes', '_self'),
-      ('/privacidad.html', '_self'),
+      for (final link in siteSocialLinks)
+        (link.url, null, LaunchMode.externalApplication),
+    ]);
+    expect(siteSocialLinks.map((l) => l.url), [
+      'https://www.instagram.com/dona_galleta/',
+      'https://www.facebook.com/donagalletashop/',
     ]);
   });
+}
+
+/// Stands in for the page's Tag Manager loader; the visitor chose already.
+class _FakeConsentStore implements AnalyticsConsentStore {
+  _FakeConsentStore({required this.available});
+
+  @override
+  final bool available;
+
+  @override
+  String? get stored => 'denied';
+
+  @override
+  void save({required bool granted}) {}
 }

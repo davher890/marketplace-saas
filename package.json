@@ -14,7 +14,8 @@
     "dev:cf": "npx wrangler@4 dev",
     "build:cf": "bash scripts/cloudflare-build.sh",
     "deploy:cf": "npx wrangler@4 deploy",
-    "merchant-feed": "node --env-file-if-exists=.env --import tsx scripts/merchant-feed.ts"
+    "merchant-feed": "node --env-file-if-exists=.env --import tsx scripts/merchant-feed.ts",
+    "gen:site-links": "node --import tsx scripts/gen-site-links.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
