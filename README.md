@@ -68,6 +68,12 @@ flutter install --release
   exists, and with the debug key otherwise (see [Publish on Google Play](#5-publish-on-google-play)).
   The installed app keeps its data only while the key stays the same: switching keys
   needs an uninstall first.
+- To update the app without losing its data (same key), install the APK with
+  `adb install -r build/app/outputs/flutter-apk/app-release.apk` instead of `flutter install`.
+- The Android build uses Gradle 9.5.0 (`app/android/gradle/wrapper/gradle-wrapper.properties`),
+  the Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`app/android/settings.gradle.kts`), the
+  versions Flutter 3.50 asks for. When a Flutter update rejects or warns about them, raise them
+  there.
 
 **Checks**:
 
