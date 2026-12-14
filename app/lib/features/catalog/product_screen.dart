@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../core/money.dart';
 import '../../core/rich_text.dart';
 import '../../core/auth.dart';
+import '../../core/share.dart';
 import '../../core/theme.dart';
 import '../../models/product.dart';
 import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/social_icons.dart';
 
 class ProductScreen extends ConsumerWidget {
   const ProductScreen({super.key, required this.slug});
@@ -242,6 +244,8 @@ class _ProductDetailState extends ConsumerState<_ProductDetail> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        _ShareButton(product: product),
         if (product.description != null) ...[
           const SizedBox(height: 24),
           RichDescription(
@@ -306,6 +310,95 @@ class _Gallery extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Shares the product with a friend, below «Añadir al carrito» and quieter
+/// than it: outlined in forest (70 %), full width. On the web it opens WhatsApp
+/// (wa.me) with the WhatsApp glyph, in forest rather than WhatsApp green to
+/// stay in the palette; in the Android app, the system share sheet. On hover
+/// or focus the glyph tilts like a nudge (200 ms, as the footer's social
+/// icons); still with reduced motion.
+class _ShareButton extends StatefulWidget {
+  const _ShareButton({required this.product});
+
+  final Product product;
+
+  @override
+  State<_ShareButton> createState() => _ShareButtonState();
+}
+
+class _ShareButtonState extends State<_ShareButton> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final whatsApp = sharesThroughWhatsApp;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final active = (_hovered || _focused) && !still;
+    final textTheme = Theme.of(context).textTheme;
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () =>
+            shareProduct(name: widget.product.name, slug: widget.product.slug),
+        onHover: (hovered) => setState(() => _hovered = hovered),
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        style:
+            OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              textStyle: textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+              ),
+            ).copyWith(
+              // A sageLight wash on hover / focus instead of a grey tint, and a
+              // firmer forest outline when focused from the keyboard.
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)
+                    ? AppColors.sageLight.withValues(alpha: 0.7)
+                    : Colors.transparent,
+              ),
+              side: WidgetStateProperty.resolveWith(
+                (states) => BorderSide(
+                  color: states.contains(WidgetState.focused)
+                      ? AppColors.forest
+                      // 70 %: still quieter than «Añadir al carrito», but
+                      // above 3:1 against sage (WCAG 1.4.11).
+                      : AppColors.forest.withValues(alpha: 0.7),
+                  width: states.contains(WidgetState.focused) ? 2 : 1.2,
+                ),
+              ),
+            ),
+        icon: AnimatedRotation(
+          turns: active ? -12 / 360 : 0,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutBack,
+          child: AnimatedScale(
+            scale: active ? 1.12 : 1,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutBack,
+            child: whatsApp
+                ? const SocialIcon(
+                    SocialNetwork.whatsapp,
+                    color: AppColors.forest,
+                  )
+                : const Icon(Icons.share_outlined, size: 20),
+          ),
+        ),
+        // The hint merges into the button's own node (no excludeSemantics),
+        // so screen readers announce where it leads and keep the tap action.
+        label: Semantics(
+          hint: whatsApp
+              ? 'Se abre WhatsApp, en una pestaña nueva o en su app'
+              : null,
+          child: Text(whatsApp ? 'Compartir por WhatsApp' : 'Compartir'),
+        ),
+      ),
     );
   }
 }

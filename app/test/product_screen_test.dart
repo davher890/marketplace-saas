@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:dona_galleta/core/auth.dart';
+import 'package:dona_galleta/core/share.dart';
+import 'package:dona_galleta/core/site_pages.dart';
 import 'package:dona_galleta/features/catalog/product_screen.dart';
 import 'package:dona_galleta/models/product.dart';
 import 'package:dona_galleta/repositories/api_client.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// A product with stock tracking and a "Color del lazo" choice list.
 Product _product({int? stock = 3, bool customizable = true}) =>
@@ -42,8 +45,12 @@ Product _product({int? stock = 3, bool customizable = true}) =>
 void main() {
   late List<Map<String, dynamic>> cartBodies;
 
-  Future<void> pumpProduct(WidgetTester tester, Product product) async {
-    tester.view.physicalSize = const Size(1200, 1600);
+  Future<void> pumpProduct(
+    WidgetTester tester,
+    Product product, {
+    double width = 1200,
+  }) async {
+    tester.view.physicalSize = Size(width, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     cartBodies = [];
@@ -201,5 +208,118 @@ void main() {
         'options': ['Rojo', 'Azul'],
       },
     ]);
+  });
+
+  group('sharing', () {
+    /// Records what the share button opens: wa.me on the web, the share
+    /// sheet's text in the app.
+    ({List<(Uri, LaunchMode)> opened, List<String> shared}) fakeSharing({
+      required bool web,
+    }) {
+      final opened = <(Uri, LaunchMode)>[];
+      final shared = <String>[];
+      final savedOpener = urlOpener;
+      final savedSharer = textSharer;
+
+      urlOpener =
+          (url, {webOnlyWindowName, mode = LaunchMode.platformDefault}) async {
+            opened.add((url, mode));
+            return true;
+          };
+      textSharer = (text) async => shared.add(text);
+      debugShareThroughWhatsApp = web;
+      addTearDown(() {
+        urlOpener = savedOpener;
+        textSharer = savedSharer;
+        debugShareThroughWhatsApp = null;
+      });
+      return (opened: opened, shared: shared);
+    }
+
+    testWidgets('on the web it opens WhatsApp with the name and the link', (
+      tester,
+    ) async {
+      final sharing = fakeSharing(web: true);
+      await pumpProduct(tester, _product());
+
+      final button = find.widgetWithText(
+        OutlinedButton,
+        'Compartir por WhatsApp',
+      );
+      expect(button, findsOneWidget);
+      // Right below «Añadir al carrito», never above it.
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThan(tester.getBottomLeft(find.text('Añadir al carrito')).dy),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      // Screen readers hear where it leads, and can still activate it.
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(button),
+        matchesSemantics(
+          label: 'Compartir por WhatsApp',
+          hint: 'Se abre WhatsApp, en una pestaña nueva o en su app',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      semantics.dispose();
+
+      await tester.tap(button);
+      await tester.pump();
+
+      expect(sharing.shared, isEmpty);
+      expect(sharing.opened, hasLength(1));
+      final (url, mode) = sharing.opened.single;
+      expect(mode, LaunchMode.externalApplication);
+      expect(url.host, 'wa.me');
+      final text = url.queryParameters['text']!;
+      expect(
+        text,
+        startsWith('Mira lo que he visto en Doña Galleta: Chupetero\n'),
+      );
+      expect(text, endsWith('/product/chupetero'));
+      expect(url.toString(), contains('Do%C3%B1a%20Galleta'));
+    });
+
+    testWidgets('on a phone it spans the width, like «Añadir al carrito»', (
+      tester,
+    ) async {
+      fakeSharing(web: true);
+      await pumpProduct(tester, _product(), width: 375);
+      expect(tester.takeException(), isNull);
+
+      final share = find.widgetWithText(
+        OutlinedButton,
+        'Compartir por WhatsApp',
+      );
+      final add = find.widgetWithText(FilledButton, 'Añadir al carrito');
+      expect(
+        tester.getTopLeft(share).dy,
+        greaterThan(tester.getBottomLeft(add).dy),
+      );
+      expect(tester.getTopRight(share).dx, tester.getTopRight(add).dx);
+    });
+
+    testWidgets('in the app it opens the share sheet with the same text', (
+      tester,
+    ) async {
+      final sharing = fakeSharing(web: false);
+      await pumpProduct(tester, _product());
+
+      expect(find.text('Compartir por WhatsApp'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Compartir'));
+      await tester.pump();
+
+      expect(sharing.opened, isEmpty);
+      expect(sharing.shared, [
+        productShareMessage(name: 'Chupetero', slug: 'chupetero'),
+      ]);
+    });
   });
 }

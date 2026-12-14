@@ -84,6 +84,8 @@ export type Page = {
   /** Path of the canonical URL, e.g. `/product/lapices-con-nombre`. */
   path: string;
   image?: string;
+  /** Text of [image] for link previews (`og:image:alt`), e.g. the product's name. */
+  imageAlt?: string;
   ogType?: 'website' | 'product';
   /** schema.org objects, one JSON-LD script each. */
   jsonLd?: object[];
@@ -384,6 +386,7 @@ export function productPage(site: string, product: SeoProduct, categories: Categ
     description: summary(plainText(product.description)) || `${product.name}, hecho a mano en ${SHOP_NAME}.`,
     path: productPath(product.slug),
     image: images[0],
+    imageAlt: images.length ? product.name : undefined,
     ogType: 'product',
     meta: { 'product:price:amount': plainPrice(low), 'product:price:currency': 'EUR' },
     jsonLd: [
@@ -661,6 +664,9 @@ export function renderPage(
     'og:description': page.description,
     'og:url': url,
     'og:image': image,
+    // The logo's size is known; product photos vary, so previews measure them.
+    ...(page.image ? {} : { 'og:image:width': '512', 'og:image:height': '512' }),
+    'og:image:alt': page.image ? (page.imageAlt ?? page.title) : SHOP_NAME,
     ...page.meta,
   };
   const head = [

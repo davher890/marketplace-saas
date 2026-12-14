@@ -194,6 +194,8 @@ test('renderPage replaces title and description and adds tags and content', () =
   assert.match(html, /<link rel="canonical" href="https:\/\/www\.example\.es\/product\/lapices-con-nombre">/);
   assert.match(html, /<meta property="og:image" content="https:\/\/cdn\.example\/lapices\.jpg">/);
   assert.match(html, /<meta property="og:type" content="product">/);
+  // WhatsApp and the like describe the photo with the product's name.
+  assert.match(html, /<meta property="og:image:alt" content="Taza &lt;\/script&gt;&lt;b&gt;">/);
   // JSON-LD can't be closed by text inside it.
   assert.doesNotMatch(html, /"name":"Taza <\/script>/);
   assert.match(html, /\\u003c\/script>/);
@@ -649,4 +651,12 @@ test('the real page shell keeps the Google site verification tag on every page',
   const html = renderPage(shell, homePage(SITE, [], []), SITE);
   assert.equal(html.split(tag).length - 1, 1);
   assert.ok(html.indexOf(tag) < html.indexOf('</head>'));
+});
+
+test('renderPage: pages without a photo share the logo, with its size', () => {
+  const html = renderPage(SHELL, { status: 200, title: 'T', description: 'D', path: '/x', body: '' }, SITE);
+  assert.match(html, /<meta property="og:image" content="https:\/\/www\.example\.es\/icons\/Icon-512\.png">/);
+  assert.match(html, /<meta property="og:image:width" content="512">\s*<meta property="og:image:height" content="512">/);
+  assert.match(html, /<meta property="og:image:alt" content="Doña Galleta">/);
+  assert.match(html, /<meta name="twitter:card" content="summary">/);
 });
