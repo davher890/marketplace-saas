@@ -106,7 +106,12 @@ class AppTheme {
           foregroundColor: AppColors.cream,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          // From the text theme, not a bare TextStyle: a button style's
+          // textStyle replaces the default rather than merging with it, so a
+          // bare one fell back to Roboto instead of Raleway.
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -134,9 +139,10 @@ class AppTheme {
         selectedColor: AppColors.forest,
         secondarySelectedColor: AppColors.forest,
         side: BorderSide.none,
-        // Selected chips are dark green: their text and check mark must be
-        // light to be read.
-        labelStyle: TextStyle(
+        // From the text theme so chips keep Raleway (a bare TextStyle fell
+        // back to Roboto). Selected chips are dark green: their text and
+        // check mark must be light to be read.
+        labelStyle: textTheme.labelLarge?.copyWith(
           color: WidgetStateColor.resolveWith(
             (states) => states.contains(WidgetState.selected)
                 ? AppColors.cream
@@ -149,9 +155,12 @@ class AppTheme {
         backgroundColor: AppColors.sageLight,
         indicatorColor: AppColors.sage,
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.forest,
-        contentTextStyle: TextStyle(color: AppColors.cream),
+        // Raleway from the text theme, like the rest of the body text.
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.cream,
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );

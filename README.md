@@ -185,6 +185,7 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
 | Choice lists: every list needs a value, and it must be one of its options. The values are stored on the cart line with the custom text | `cart.ts` |
 | Storefront product lists: cheapest first by default (lowest active variant price), or by price descending or name (Spanish alphabetical order, accents ignored). The category page keeps the choice in the URL (`?orden=nombre`) | `catalog.ts` |
 | Shipping: flat rate, free above a threshold | `settings.ts` |
+| Sharing a product: a *Compartir* button below «Añadir al carrito» on the product page sends `Mira lo que he visto en Doña Galleta: <nombre>` and the product's link (`<site>/product/<slug>`) on the next line. On the web (*Compartir por WhatsApp*) it opens WhatsApp (`https://wa.me/?text=…`: WhatsApp Web on a computer, the app on a phone); in the Android app (*Compartir*), the system share sheet | app `core/share.dart`, `product_screen.dart` |
 | Coupons: a unique code (stored in capitals, typed in any case), valid from one day to another, both included, in Spain's calendar, and switchable off. *Una vez por usuario*: each customer can use it on one order (cancelled orders don't count). *Una vez por compra*: usable on any number of orders. An order takes one coupon at most. The discount is an amount in euros, a percentage, or free shipping, and it comes off the final price (products + shipping) without going below 0. The API checks the coupon again and works out the discount when the order is placed; a coupon that gives nothing (free shipping on a pickup order) is refused. Orders keep the code and the amount (`coupon_code`, `discount_cents`, `total = subtotal + shipping - discount`), shown in the order, the emails and the CSV export | `coupons.ts`, `orders.ts` |
 | Costs (admin only): each product has a cost, a supplier and a box size (S, M, L), and a variant may have its own cost (like the price). Suppliers (name and the cost of picking an order up from them) and box prices (0,25 / 0,50 / 1,00 € to start) are set in *Ajustes*. An article's cost is unit cost × quantity + one box; an order's cost adds each supplier's transport once, however many of its articles come from it. Costs are saved with each order line when the order is placed (`order_item_costs`), so later changes don't alter past orders; older orders are worked out with today's costs. Costs live in their own tables with no RLS policies, since the catalog and the customers' orders are readable by customers | `costs.ts`, app `order_widgets.dart` |
 | New order: a push notification to every admin's Android device, and an email to the shop's mailbox and every admin (reply goes to the customer) and to the customer. A failed notification or email never fails the checkout; devices FCM no longer knows are removed | `push.ts`, `orderEmails.ts` |
@@ -523,8 +524,9 @@ instead ([`server/services/seo.ts`](server/services/seo.ts)):
 
 - The Worker sends `/`, `/c/:slug` and `/product/:slug` to the API. It answers with
   the app page plus that page's title, description, canonical URL, Open Graph tags
-  (photo and price in WhatsApp or Instagram previews) and schema.org data (product,
-  price, breadcrumbs).
+  (photo and price in WhatsApp or Instagram previews; `og:image:alt` is the product's
+  name, and pages without a photo share the 512×512 logo with its size) and
+  schema.org data (product, price, breadcrumbs).
 - The page's content (name, price, description, links) is in the HTML as text (the
   product description's bold, italic and underline as `<strong>`, `<em>` and `<u>`;
   in meta tags and schema.org it's plain text without marks). It
