@@ -164,7 +164,10 @@ class _CartLine extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 InkWell(
-                  onTap: () => context.push('/product/${item.product.slug}'),
+                  onTap: () => context.push(
+                    '/product/${item.product.slug}',
+                    extra: item.product.name, // For the tab while it loads.
+                  ),
                   child: Text(
                     item.product.name,
                     style: const TextStyle(fontWeight: FontWeight.w600),

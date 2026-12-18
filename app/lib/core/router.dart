@@ -75,7 +75,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           _storeRoute(
             '/product/:slug',
-            (state) => ProductScreen(slug: state.pathParameters['slug']!),
+            (state) => ProductScreen(
+              slug: state.pathParameters['slug']!,
+              // The name, passed as `extra` by the product card and the
+              // cart; absent on a direct visit or a reload.
+              name: switch (state.extra) {
+                final String name => name,
+                _ => null,
+              },
+            ),
           ),
           _storeRoute(
             '/buscar',

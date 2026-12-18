@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
@@ -13,6 +14,10 @@ const shopName = 'Doña Galleta';
 /// matches the title the API puts in the page (server/services/seo.ts).
 /// Pages without one show the shop's name (set around each shell in the
 /// router).
+///
+/// Only the page on top sets it, and it sets it again when it comes back on
+/// top: after Back from a product the tab (and the page view analytics
+/// records for the category's address) shows the category, not the product.
 class PageTitle extends StatelessWidget {
   const PageTitle({super.key, this.name, this.full, required this.child});
 
@@ -20,12 +25,23 @@ class PageTitle extends StatelessWidget {
   final String? full;
   final Widget child;
 
+  String get title =>
+      full ?? (name == null || name!.isEmpty ? shopName : '$name · $shopName');
+
   @override
   Widget build(BuildContext context) {
-    final title =
-        full ??
-        (name == null || name!.isEmpty ? shopName : '$name · $shopName');
-    return Title(title: title, color: AppColors.forest, child: child);
+    // Like Flutter's Title, but a page covered by another one (still built
+    // underneath) doesn't take the tab back. The child is returned as is
+    // either way, so its state survives the page going in and out of focus.
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      SystemChrome.setApplicationSwitcherDescription(
+        ApplicationSwitcherDescription(
+          label: title,
+          primaryColor: AppColors.forest.toARGB32(),
+        ),
+      );
+    }
+    return child;
   }
 }
 

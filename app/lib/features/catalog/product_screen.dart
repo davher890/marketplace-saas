@@ -14,31 +14,42 @@ import '../../widgets/common.dart';
 import '../../widgets/social_icons.dart';
 
 class ProductScreen extends ConsumerWidget {
-  const ProductScreen({super.key, required this.slug});
+  const ProductScreen({super.key, required this.slug, this.name});
 
   final String slug;
+
+  /// The product's name, when the page that opened it already knew it (a
+  /// product card, the cart): the tab shows it while the product loads.
+  /// `null` on a direct visit or a reload.
+  final String? name;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final product = ref.watch(productBySlugProvider(slug));
-    return ContentWidth(
-      padding: const EdgeInsets.all(16),
-      child: AsyncView(
-        value: product,
-        onRetry: () => ref.invalidate(productBySlugProvider(slug)),
-        builder: (product) => product == null
-            ? const Padding(
-                padding: EdgeInsets.all(48),
-                child: Center(
-                  child: Text(
-                    'Este producto no existe o ya no está disponible.',
+    final loaded = product.value;
+    // Set from the first frame, while the product loads: the address changes
+    // in that frame, and the tab mustn't keep the page opened before. Until
+    // the product arrives it's the name the opening page passed, if any.
+    return PageTitle(
+      name: product.hasValue
+          ? (loaded == null ? null : loaded.seoTitle ?? loaded.name)
+          : name,
+      child: ContentWidth(
+        padding: const EdgeInsets.all(16),
+        child: AsyncView(
+          value: product,
+          onRetry: () => ref.invalidate(productBySlugProvider(slug)),
+          builder: (product) => product == null
+              ? const Padding(
+                  padding: EdgeInsets.all(48),
+                  child: Center(
+                    child: Text(
+                      'Este producto no existe o ya no está disponible.',
+                    ),
                   ),
-                ),
-              )
-            : PageTitle(
-                name: product.seoTitle ?? product.name,
-                child: _ProductDetail(product: product),
-              ),
+                )
+              : _ProductDetail(product: product),
+        ),
       ),
     );
   }
@@ -166,11 +177,23 @@ class _ProductDetailState extends ConsumerState<_ProductDetail> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(product.name, style: textTheme.displaySmall),
-        const SizedBox(height: 8),
-        Text(
-          formatCents(price),
-          style: textTheme.titleLarge?.copyWith(color: AppColors.chocolate),
+        // The name and the price can be selected and copied (drag or
+        // double-click with a mouse, long-press on a phone). Only these texts
+        // and the description: the buttons and fields below keep their taps.
+        _Copyable(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(product.name, style: textTheme.displaySmall),
+              const SizedBox(height: 8),
+              Text(
+                formatCents(price),
+                style: textTheme.titleLarge?.copyWith(
+                  color: AppColors.chocolate,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
         for (final option in variantOptions(product.activeVariants)) ...[
@@ -248,9 +271,11 @@ class _ProductDetailState extends ConsumerState<_ProductDetail> {
         _ShareButton(product: product),
         if (product.description != null) ...[
           const SizedBox(height: 24),
-          RichDescription(
-            product.description!,
-            style: textTheme.bodyLarge?.copyWith(color: AppColors.chocolate),
+          _Copyable(
+            child: RichDescription(
+              product.description!,
+              style: textTheme.bodyLarge?.copyWith(color: AppColors.chocolate),
+            ),
           ),
         ],
       ],
@@ -312,6 +337,37 @@ class _Gallery extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Text the visitor can select and copy: drag or double-click with a mouse,
+/// long-press on a phone (Flutter's menu, in Spanish like the whole app; see
+/// `core/locale.dart`).
+class _Copyable extends StatefulWidget {
+  const _Copyable({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Copyable> createState() => _CopyableState();
+}
+
+class _CopyableState extends State<_Copyable> {
+  // Out of the Tab order: it would be an invisible stop between the controls.
+  // Clicking or long-pressing the text still focuses it, so Ctrl+C works.
+  final _focusNode = FocusNode(
+    debugLabel: 'Copyable product text',
+    skipTraversal: true,
+  );
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SelectionArea(focusNode: _focusNode, child: widget.child);
 }
 
 /// Shares the product with a friend, below «Añadir al carrito» and quieter
