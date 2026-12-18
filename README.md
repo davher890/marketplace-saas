@@ -342,6 +342,11 @@ for the files; a test keeps them equal).
    - build command `bash scripts/cloudflare-build.sh`
    - deploy command `npx wrangler@4 deploy`
    - build variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (and `GTM_ID`)
+   - Cloudflare builds with the Flutter version pinned in `scripts/build-web.sh`
+     (`FLUTTER_VERSION`, 3.44.8), which can be older than your local one. SDK
+     packages pin some dependencies (e.g. `flutter_localizations` pins `intl`), so keep
+     `app/pubspec.yaml` constraints loose enough for both, or check a change with
+     `FLUTTER_HOME=<path to that SDK> bash scripts/cloudflare-build.sh`.
 2. In the Worker's *Settings → Variables and secrets*, add the variables from
    [API environment](#2-api-environment) (all but `ALLOWED_ORIGINS`). `SITE_URL`
    matters: `robots.txt` allows indexing only on that host, so the `*.workers.dev`
