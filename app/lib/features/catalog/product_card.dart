@@ -59,7 +59,10 @@ class _ProductCardState extends State<ProductCard> {
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
-              onTap: () => context.push('/product/${product.slug}'),
+              onTap: () => context.push(
+                '/product/${product.slug}',
+                extra: product.name, // The tab shows it while it loads.
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

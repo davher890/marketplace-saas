@@ -164,6 +164,10 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
   "Color del lazo: Azul · Lucía".
 - **Stock** is never shown to customers as a number: the product page only says
   "Agotado" or, when stock isn't tracked, "Hecho por encargo".
+- **Product page text** (name, price and description) can be selected and copied:
+  drag or double-click with a mouse, long-press on a phone. The app is in Spanish,
+  Flutter's own texts included (the copy menu, dialogs, pickers), through
+  `flutter_localizations` ([`app/lib/core/locale.dart`](app/lib/core/locale.dart)).
 - **Orders** copy product name, variant, SKU and price, so later catalog edits don't
   change past orders. Every status change is logged in `order_status_history`.
 - **Slugs** are stored lower-case and **SKUs** upper-case by the API, so uniqueness
@@ -478,6 +482,17 @@ How it works:
   [`lib/core/analytics/cookie_consent.dart`](app/lib/core/analytics/cookie_consent.dart).
 - The visitor's choice is stored in `localStorage` (`analytics_consent`). Rejecting
   after accepting deletes the `_ga` cookies.
+- Every page shows its own address, including those opened on top of another one
+  (a product from a grid or the cart, an order): `main.dart` sets go_router's
+  `GoRouter.optionURLReflectsImperativeAPIs`, so `context.push` also updates the
+  address and adds a history entry, and the page view is counted on
+  `/product/<slug>`, not on the page before.
+- The tab title (`PageTitle` in
+  [`lib/widgets/common.dart`](app/lib/widgets/common.dart)), which GA4 records with
+  each page view, is set only by the page on top, and again when it comes back after
+  Back. A product opened from a card or the cart gets its name with the navigation,
+  so the title is right from the first frame; orders are titled *Mis pedidos* and
+  *Pedido #N*. Order addresses (`/orders/<id>`) reach GA4 as they are.
 
 ### 8. Emails
 

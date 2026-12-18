@@ -155,6 +155,14 @@ class AppTheme {
         backgroundColor: AppColors.sageLight,
         indicatorColor: AppColors.sage,
       ),
+      // Selected text (the product name, price and description can be
+      // copied; text fields too) is highlighted in the mauve accent, light
+      // enough for the chocolate and ink text to read through it.
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: AppColors.mauve.withValues(alpha: 0.4),
+        selectionHandleColor: AppColors.forest,
+        cursorColor: AppColors.forest,
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.forest,
         // Raleway from the text theme, like the rest of the body text.

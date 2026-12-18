@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:dona_galleta/core/auth.dart';
+import 'package:dona_galleta/core/locale.dart';
+import 'package:dona_galleta/core/money.dart';
+import 'package:dona_galleta/core/rich_text.dart';
 import 'package:dona_galleta/core/share.dart';
 import 'package:dona_galleta/core/site_pages.dart';
 import 'package:dona_galleta/features/catalog/product_screen.dart';
@@ -8,7 +11,9 @@ import 'package:dona_galleta/models/product.dart';
 import 'package:dona_galleta/repositories/api_client.dart';
 import 'package:dona_galleta/repositories/cart_repository.dart';
 import 'package:dona_galleta/repositories/catalog_repository.dart';
+import 'package:dona_galleta/widgets/common.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,31 +21,35 @@ import 'package:http/testing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// A product with stock tracking and a "Color del lazo" choice list.
-Product _product({int? stock = 3, bool customizable = true}) =>
-    Product.fromJson({
-      'id': 'p1',
-      'name': 'Chupetero',
-      'slug': 'chupetero',
-      'base_price_cents': 1200,
-      'is_customizable': customizable,
-      'customization_label': 'Nombre a bordar',
-      'choice_fields': [
-        {
-          'label': 'Color del lazo',
-          'options': ['Rojo', 'Azul'],
-        },
-      ],
-      'product_variants': [
-        {
-          'id': 'v1',
-          'product_id': 'p1',
-          'name': 'Default',
-          'options': {},
-          'stock': stock,
-        },
-      ],
-      'product_images': [],
-    });
+Product _product({
+  int? stock = 3,
+  bool customizable = true,
+  String? description,
+}) => Product.fromJson({
+  'id': 'p1',
+  'name': 'Chupetero',
+  'slug': 'chupetero',
+  'description': ?description,
+  'base_price_cents': 1200,
+  'is_customizable': customizable,
+  'customization_label': 'Nombre a bordar',
+  'choice_fields': [
+    {
+      'label': 'Color del lazo',
+      'options': ['Rojo', 'Azul'],
+    },
+  ],
+  'product_variants': [
+    {
+      'id': 'v1',
+      'product_id': 'p1',
+      'name': 'Default',
+      'options': {},
+      'stock': stock,
+    },
+  ],
+  'product_images': [],
+});
 
 void main() {
   late List<Map<String, dynamic>> cartBodies;
@@ -74,6 +83,10 @@ void main() {
           cartRepositoryProvider.overrideWithValue(CartRepository(api)),
         ],
         child: const MaterialApp(
+          // As in main: Flutter's own texts (the copy menu) in Spanish.
+          locale: appLocale,
+          supportedLocales: appSupportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
           home: Scaffold(
             body: SingleChildScrollView(
               child: ProductScreen(slug: 'chupetero'),
@@ -88,7 +101,7 @@ void main() {
   testWidgets('the browser tab shows the product name', (tester) async {
     await pumpProduct(tester, _product());
     expect(
-      tester.widget<Title>(find.byType(Title).last).title,
+      tester.widget<PageTitle>(find.byType(PageTitle).last).title,
       'Chupetero · Doña Galleta',
     );
   });
@@ -208,6 +221,114 @@ void main() {
         'options': ['Rojo', 'Azul'],
       },
     ]);
+  });
+
+  group('copying the text', () {
+    /// What the page puts on the clipboard.
+    List<String> fakeClipboard(WidgetTester tester) {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return copied;
+    }
+
+    Finder selectable(Finder text) =>
+        find.ancestor(of: text, matching: find.byType(SelectionArea));
+
+    testWidgets('the name, the price and the description can be selected', (
+      tester,
+    ) async {
+      await pumpProduct(tester, _product(description: 'Hecho **a mano**'));
+      expect(selectable(find.text('Chupetero')), findsOneWidget);
+      expect(selectable(find.text(formatCents(1200))), findsOneWidget);
+      expect(selectable(find.byType(RichDescription)), findsOneWidget);
+      // The controls are outside, so their taps aren't taken for selections.
+      for (final control in [
+        find.byType(FilledButton),
+        find.byType(OutlinedButton),
+        find.byType(DropdownMenu<String>),
+        find.byType(TextField),
+      ]) {
+        expect(control, findsWidgets);
+        expect(selectable(control), findsNothing);
+      }
+    });
+
+    testWidgets('a long-press on the name copies it', (tester) async {
+      final copied = fakeClipboard(tester);
+      await pumpProduct(tester, _product(customizable: false), width: 375);
+
+      await tester.longPress(find.text('Chupetero'));
+      await tester.pumpAndSettle();
+      // The menu is in Spanish, like the rest of the shop.
+      expect(find.text('Copy'), findsNothing);
+      await tester.tap(find.text('Copiar'));
+      await tester.pumpAndSettle();
+
+      expect(copied, ['Chupetero']);
+    });
+
+    testWidgets('the description copies as plain text, without its marks', (
+      tester,
+    ) async {
+      final copied = fakeClipboard(tester);
+      await pumpProduct(
+        tester,
+        _product(customizable: false, description: 'Hecho **a mano**'),
+        // Wide enough for both buttons in the test font, which is much wider
+        // than Raleway (at 375 px «Seleccionar todo» would go to the ⋮ menu).
+        width: 600,
+      );
+
+      await tester.longPress(find.byType(RichDescription));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seleccionar todo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copiar'));
+      await tester.pumpAndSettle();
+
+      expect(copied, ['Hecho a mano']);
+    });
+
+    testWidgets('the selectable text is not a stop when tabbing', (
+      tester,
+    ) async {
+      await pumpProduct(tester, _product(description: 'Hecho a mano'));
+      final stops = FocusManager.instance.rootScope.traversalDescendants.map(
+        (node) => node.debugLabel,
+      );
+      expect(stops, isNot(contains('Copyable product text')));
+    });
+
+    testWidgets('the buttons still work after selecting text', (tester) async {
+      await pumpProduct(tester, _product(stock: 5, customizable: false));
+      await tester.longPress(find.text('Chupetero'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownMenu<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rojo').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pump();
+      await tester.tap(find.text('Añadir al carrito'));
+      await tester.pumpAndSettle();
+
+      expect(cartBodies.single['quantity'], 2);
+    });
   });
 
   group('sharing', () {

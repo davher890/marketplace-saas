@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/analytics/cookie_consent.dart';
 import 'core/auth.dart';
 import 'core/env.dart';
+import 'core/locale.dart';
 import 'core/push_notifications.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
@@ -15,6 +17,11 @@ import 'widgets/common.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy(); // Clean web URLs (/product/x instead of /#/product/x).
+  // Pages opened with context.push (a product from a grid or the cart, an
+  // order) show their own address, like the ones opened with context.go:
+  // otherwise the bar kept the previous page, so copying it or reloading lost
+  // the product, and analytics counted the visit on the page before.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   await initializeDateFormatting('es_ES');
 
   if (!Env.isConfigured) {
@@ -81,6 +88,9 @@ class DonaGalletaApp extends ConsumerWidget {
       scaffoldMessengerKey: scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      locale: appLocale,
+      supportedLocales: appSupportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
       routerConfig: ref.watch(routerProvider),
       // The cookie banner floats over every page until the visitor chooses.
       builder: (context, child) =>
