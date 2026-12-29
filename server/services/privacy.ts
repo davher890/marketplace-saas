@@ -321,9 +321,10 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
         su estado (pagado, en preparación, listo, enviado, entregado o cancelado). Base legal: la ejecución del
         contrato de compra.</li>
       <li><strong>Enviarte novedades y ofertas por email</strong>. Base legal: tu consentimiento, que das al
-        marcar la casilla (nunca viene marcada) y puedes retirar cuando quieras desde el enlace que llevan
-        todos esos emails o en <em>Mi perfil</em>. Si te das de baja, seguirás recibiendo los emails de tus
-        pedidos.</li>
+        responder «Sí, quiero» cuando creas tu cuenta (no hay ninguna respuesta elegida de antemano) o al
+        marcar la casilla al hacer un pedido o en <em>Mi perfil</em> (nunca viene marcada), y puedes retirar
+        cuando quieras desde el enlace que llevan todos esos emails o en <em>Mi perfil</em>. Si te das de
+        baja, seguirás recibiendo los emails de tus pedidos.</li>
       <li><strong>Poder tener un detalle contigo por tu cumpleaños</strong>, si añades tu fecha de nacimiento. Base
         legal: tu consentimiento, que das al añadirla y retiras al borrarla en <em>Mi perfil</em>. Solo te
         escribiremos por ello si además has aceptado recibir novedades y ofertas por email.</li>
@@ -336,7 +337,8 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
         visitas, qué dispositivo se usa). Base legal: tu consentimiento, que puedes retirar cuando quieras.</li>
     </ul>
     <p>No vendemos ni cedemos tus datos a terceros. Solo te enviamos novedades de la tienda si las has
-      aceptado: por email, si marcaste la casilla, o por notificación, si las permitiste en la app.</p>
+      aceptado: por email, si respondiste «Sí, quiero» o marcaste la casilla, o por notificación, si las
+      permitiste en la app.</p>
 
     ${h2('conservacion')}
     <ul>

@@ -22,8 +22,8 @@ export interface Profile {
 /**
  * Returns the user's profile, creating it on first sign in. Runs as the user,
  * so RLS only lets them create and read their own row. The first time after
- * confirming the email, it also records the promotional emails box they
- * ticked at sign up.
+ * confirming the email, it also records that they accepted promotional
+ * emails at sign up.
  */
 export async function getOrCreateProfile(user: AuthUser): Promise<Profile> {
   const { error } = await user.db

@@ -21,11 +21,14 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _marketingKey = GlobalKey<MarketingQuestionFieldState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _isSignUp = false;
-  bool _marketingOptIn = false;
+
+  /// The answer to the marketing question; null until there is one.
+  bool? _marketingOptIn;
   bool _loading = false;
 
   @override
@@ -37,7 +40,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Enter in the password field gets here even with the button disabled.
+    if (_loading) return;
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      // The first one, so that no error is left unseen above the screen.
+      final question = _marketingKey.currentState;
+      if (question != null && question.field == invalid.first) {
+        question.revealError();
+      } else {
+        scrollIntoView(() => invalid.first.context);
+      }
+      return;
+    }
     setState(() => _loading = true);
     final auth = ref.read(authProvider.notifier);
 
@@ -49,7 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           fullName: _name.text.trim(),
           // Without it the confirmation link goes to Supabase's Site URL.
           redirectTo: authRedirectUrl(),
-          marketingOptIn: _marketingOptIn,
+          marketingOptIn: _marketingOptIn == true,
         );
         if (!signedIn) {
           // Email confirmation is enabled in Supabase.
@@ -132,9 +147,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 24),
               if (_isSignUp) ...[
-                MarketingConsentField(
-                  note: 'Opcional: no hace falta para crear tu cuenta.',
-                  value: _marketingOptIn,
+                MarketingQuestionField(
+                  key: _marketingKey,
                   busy: _loading,
                   onChanged: (value) => setState(() => _marketingOptIn = value),
                 ),
@@ -148,8 +162,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               TextButton(
                 onPressed: () => setState(() {
                   _isSignUp = !_isSignUp;
-                  // Never already ticked when the form shows up.
-                  _marketingOptIn = false;
+                  // Never already answered when the form shows up.
+                  _marketingOptIn = null;
                 }),
                 child: Text(
                   _isSignUp

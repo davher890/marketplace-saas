@@ -6,7 +6,7 @@ export interface AuthUser {
   email: string | null;
   /** Name given at sign up (`user_metadata.full_name`). */
   fullName: string | null;
-  /** Ticked the promotional emails box at sign up (`user_metadata.marketing_opt_in`). */
+  /** Accepted promotional emails at sign up (`user_metadata.marketing_opt_in`). */
   marketingOptIn: boolean;
   /** Supabase client acting as this user: RLS applies to every query. */
   db: DbClient;

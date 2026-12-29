@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dona_galleta/core/auth.dart';
 import 'package:dona_galleta/core/site_pages.dart';
@@ -67,6 +68,8 @@ const _order = {
   'created_at': '2026-12-29T10:00:00Z',
   'order_items': <Object>[],
 };
+
+const _unanswered = 'Elige Sí o No para continuar';
 
 http.Response _json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
@@ -328,61 +331,488 @@ void main() {
     }
   });
 
-  group('sign up', () {
-    Future<void> pumpLogin(WidgetTester tester) => pumpScreen(
+  group('the question', () {
+    late List<bool> changes;
+    late GlobalKey<FormState> form;
+    late GlobalKey<MarketingQuestionFieldState> question;
+
+    Future<void> pumpQuestion(
+      WidgetTester tester, {
+      Size size = const Size(400, 1600),
+      double textScale = 1,
+      double above = 0,
+      bool busy = false,
+      bool reduceMotion = false,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      changes = [];
+      form = GlobalKey();
+      question = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Form(
+                key: form,
+                child: Column(
+                  children: [
+                    SizedBox(height: above),
+                    MarketingQuestionField(
+                      key: question,
+                      busy: busy,
+                      onChanged: changes.add,
+                    ),
+                    const SizedBox(height: 2000),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('shows the approved texts', (tester) async {
+      await pumpQuestion(tester);
+      expect(
+        find.text(
+          '¿Quieres recibir novedades y ofertas de Doña Galleta por email? '
+          'Puedes darte de baja cuando quieras.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Sí, quiero'), findsOneWidget);
+      expect(find.text('No, gracias'), findsOneWidget);
+      expect(find.text('Política de privacidad'), findsOneWidget);
+    });
+
+    testWidgets('is a radio group named by the question', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpQuestion(tester);
+      Matcher radio(String label, {required bool checked}) => isSemantics(
+        label: label,
+        isInMutuallyExclusiveGroup: true,
+        hasCheckedState: true,
+        isChecked: checked,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+      );
+      SemanticsNode node(String text) => tester.getSemantics(find.text(text));
+
+      final group = tester.getSemantics(
+        find.bySemanticsLabel(marketingQuestionText),
+      );
+      expect(group.role, SemanticsRole.radioGroup);
+      expect(
+        group,
+        isSemantics(
+          isRequired: true,
+          validationResult: SemanticsValidationResult.none,
+        ),
+      );
+      expect(node(marketingYesText).parent, group);
+      expect(node('No, gracias').parent, group);
+      expect(node(marketingYesText), radio(marketingYesText, checked: false));
+      expect(node('No, gracias'), radio('No, gracias', checked: false));
+
+      form.currentState!.validate();
+      await tester.pump();
+      // The form announces it, or the error itself where the form can't.
+      for (final formAnnounces in [true, false]) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(supportsAnnounce: formAnnounces);
+        await tester.pump();
+        expect(
+          node(_unanswered),
+          isSemantics(label: _unanswered, isLiveRegion: !formAnnounces),
+        );
+      }
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      SemanticsValidationResult validation() => tester
+          .getSemantics(find.bySemanticsLabel(marketingQuestionText))
+          .validationResult;
+      expect(validation(), SemanticsValidationResult.invalid);
+
+      await tester.tap(find.text('No, gracias'));
+      await tester.pumpAndSettle();
+      expect(validation(), SemanticsValidationResult.none);
+      expect(node(marketingYesText), radio(marketingYesText, checked: false));
+      expect(node('No, gracias'), radio('No, gracias', checked: true));
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('works with the keyboard', (tester) async {
+      await pumpQuestion(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(changes, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(changes, [true]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(changes, [true, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(changes, [true, false, true]);
+      // The group is a single stop: the link is next.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byWidget(
+            FocusManager.instance.primaryFocus!.context!.widget,
+          ),
+          matching: find.text('Política de privacidad'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('does nothing while sending', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpQuestion(tester, busy: true);
+      await tester.tap(find.text(marketingYesText));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(changes, isEmpty);
+      expect(
+        tester.getSemantics(find.text(marketingYesText)),
+        isSemantics(hasEnabledState: true, isEnabled: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('an error below the screen scrolls into view', (tester) async {
+      await pumpQuestion(tester, size: const Size(400, 600), above: 800);
+      form.currentState!.validate();
+      question.currentState!.revealError();
+      await tester.pumpAndSettle();
+      expect(find.text(_unanswered).hitTestable(), findsOneWidget);
+
+      // From the question, Tab goes on to the answers without choosing one.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(changes, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(changes, [true]);
+      expect(find.text(_unanswered), findsNothing);
+    });
+
+    testWidgets('an error above the screen scrolls into view', (tester) async {
+      await pumpQuestion(tester, size: const Size(400, 600));
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      form.currentState!.validate();
+      question.currentState!.revealError();
+      await tester.pumpAndSettle();
+      expect(find.text(_unanswered).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('does not animate with reduced motion', (tester) async {
+      await pumpQuestion(tester, reduceMotion: true);
+      final animated = tester.widgetList<ImplicitlyAnimatedWidget>(
+        find.descendant(
+          of: find.byType(RadioGroup<bool>),
+          matching: find.bySubtype<ImplicitlyAnimatedWidget>(),
+        ),
+      );
+      expect(animated, isNotEmpty);
+      expect(animated.map((w) => w.duration), everyElement(Duration.zero));
+    });
+
+    for (final scale in [1.0, 2.0, 3.0]) {
+      testWidgets('fits a 320 px screen with text at x$scale', (tester) async {
+        await pumpQuestion(
+          tester,
+          size: const Size(320, 2000),
+          textScale: scale,
+        );
+        form.currentState!.validate();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        for (final text in [
+          marketingQuestionText,
+          marketingYesText,
+          'No, gracias',
+          _unanswered,
+          'Política de privacidad',
+        ]) {
+          final rect = tester.getRect(find.text(text));
+          expect(rect.left, greaterThanOrEqualTo(16));
+          expect(rect.right, lessThanOrEqualTo(304));
+        }
+        // The same size for both answers.
+        final yes = tester.getRect(find.byType(RawRadio<bool>).first);
+        final no = tester.getRect(find.byType(RawRadio<bool>).last);
+        expect(yes.size, no.size);
+        expect(yes.overlaps(no), isFalse);
+        expect(yes.height, greaterThanOrEqualTo(48));
+      });
+    }
+
+    testWidgets('stacked answers are equal when only one wraps', (
       tester,
-      const LoginScreen(),
-      (_) => _json({'session': null, 'confirmation_required': true}, 201),
-      signedIn: false,
+    ) async {
+      var wrapped = false;
+      for (var width = 320.0; width <= 600; width += 10) {
+        await pumpQuestion(tester, size: Size(width, 2000), textScale: 3);
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(RawRadio<bool>).first),
+          tester.getSize(find.byType(RawRadio<bool>).last),
+        );
+        wrapped |=
+            tester.getSize(find.text(marketingYesText)).height !=
+            tester.getSize(find.text('No, gracias')).height;
+      }
+      expect(wrapped, isTrue);
+    });
+
+    testWidgets('answers sit side by side only when they fit', (tester) async {
+      bool sideBySide() =>
+          tester.getTopLeft(find.text(marketingYesText)).dy ==
+          tester.getTopLeft(find.text('No, gracias')).dy;
+      await pumpQuestion(tester, size: const Size(600, 1600));
+      expect(sideBySide(), isTrue);
+      await pumpQuestion(tester, size: const Size(320, 1600), textScale: 2);
+      expect(sideBySide(), isFalse);
+    });
+  });
+
+  // The family is only used here: a loaded font stays for the whole file.
+  testWidgets('answers are measured again when the font arrives', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Late'),
+        home: Scaffold(body: MarketingQuestionField(onChanged: (_) {})),
+      ),
     );
+    bool sideBySide() =>
+        tester.getTopLeft(find.byType(RawRadio<bool>).first).dy ==
+        tester.getTopLeft(find.byType(RawRadio<bool>).last).dy;
+    // The test font is wider than any real one.
+    expect(sideBySide(), isFalse);
+
+    final roboto = File(
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+      'material_fonts/Roboto-Regular.ttf',
+    ).readAsBytesSync();
+    await tester.runAsync(
+      (FontLoader(
+        'Late',
+      )..addFont(Future.value(ByteData.sublistView(roboto)))).load,
+    );
+    await tester.pumpAndSettle();
+    expect(sideBySide(), isTrue);
+  });
+
+  group('sign up', () {
+    late Completer<http.Response>? pending;
+
+    Future<void> pumpLogin(WidgetTester tester) {
+      pending = null;
+      return pumpScreen(
+        tester,
+        const LoginScreen(),
+        (_) =>
+            pending?.future ??
+            _json({'session': null, 'confirmation_required': true}, 201),
+        signedIn: false,
+      );
+    }
 
     Future<void> openSignUp(WidgetTester tester) async {
       await tester.tap(find.text('¿No tienes cuenta? Regístrate'));
       await tester.pumpAndSettle();
     }
 
-    Future<void> submit(WidgetTester tester, String button) async {
+    Future<void> fill(WidgetTester tester) async {
       await tester.enterText(field('Email'), 'ana@example.com');
       await tester.enterText(field('Contraseña'), 'secret1');
+    }
+
+    Future<void> submit(WidgetTester tester, String button) async {
       await tester.tap(find.widgetWithText(FilledButton, button));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('is not ticked, and not needed', (tester) async {
+    final question = find.byType(MarketingQuestionField);
+    bool? answer(WidgetTester tester) => tester
+        .widget<RadioGroup<bool>>(find.byType(RadioGroup<bool>))
+        .groupValue;
+    Object? sentOptIn() =>
+        body(sent('POST', '/api/auth/signup').single)['marketing_opt_in'];
+
+    testWidgets('asks instead of showing the checkbox', (tester) async {
       await pumpLogin(tester);
+      expect(question, findsNothing);
+      await openSignUp(tester);
+      expect(question, findsOneWidget);
       expect(box, findsNothing);
-      await openSignUp(tester);
-      expect(ticked(tester), isFalse);
-
-      await submit(tester, 'Crear cuenta');
-      expect(
-        body(sent('POST', '/api/auth/signup').single)['marketing_opt_in'],
-        isFalse,
-      );
+      expect(answer(tester), isNull);
+      expect(find.text(_unanswered), findsNothing);
+      expect(find.textContaining('Opcional'), findsNothing);
     });
 
-    testWidgets('sends the acceptance', (tester) async {
+    testWidgets('needs an answer', (tester) async {
       await pumpLogin(tester);
       await openSignUp(tester);
-      await tester.tap(find.text(marketingConsentText));
-      await tester.pumpAndSettle();
-      expect(ticked(tester), isTrue);
-
+      await fill(tester);
       await submit(tester, 'Crear cuenta');
-      expect(
-        body(sent('POST', '/api/auth/signup').single)['marketing_opt_in'],
-        isTrue,
-      );
+      expect(find.text(_unanswered), findsOneWidget);
+      expect(requests, isEmpty);
+
+      await tester.tap(find.text('No, gracias'));
+      await tester.pumpAndSettle();
+      expect(find.text(_unanswered), findsNothing);
+      expect(requests, isEmpty);
     });
+
+    testWidgets('its error shows up with the other ones', (tester) async {
+      await pumpLogin(tester);
+      await openSignUp(tester);
+      await submit(tester, 'Crear cuenta');
+      expect(find.text('Email no válido'), findsOneWidget);
+      expect(find.text('Mínimo 6 caracteres'), findsOneWidget);
+      expect(find.text(_unanswered), findsOneWidget);
+      expect(requests, isEmpty);
+    });
+
+    testWidgets('on a small screen the first error is the one in view', (
+      tester,
+    ) async {
+      await pumpLogin(tester);
+      await openSignUp(tester);
+      tester.view.physicalSize = const Size(320, 300);
+      await tester.pumpAndSettle();
+      Future<void> press() async {
+        await tester.ensureVisible(
+          find.widgetWithText(FilledButton, 'Crear cuenta'),
+        );
+        await tester.pumpAndSettle();
+        await submit(tester, 'Crear cuenta');
+      }
+
+      await press();
+      expect(find.text('Email no válido').hitTestable(), findsOneWidget);
+      expect(field('Email').hitTestable(), findsOneWidget);
+
+      await fill(tester);
+      await tester.pumpAndSettle();
+      await press();
+      expect(find.text(_unanswered).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('"Sí" sends the acceptance', (tester) async {
+      await pumpLogin(tester);
+      await openSignUp(tester);
+      await fill(tester);
+      await tester.tap(find.text(marketingYesText));
+      await submit(tester, 'Crear cuenta');
+      expect(sentOptIn(), isTrue);
+    });
+
+    testWidgets('"No" creates the account without it', (tester) async {
+      await pumpLogin(tester);
+      await openSignUp(tester);
+      await fill(tester);
+      // The last answer is the one that counts.
+      await tester.tap(find.text(marketingYesText));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No, gracias'));
+      await submit(tester, 'Crear cuenta');
+      expect(sentOptIn(), isFalse);
+    });
+
+    testWidgets('cannot change while the form is being sent', (tester) async {
+      await pumpLogin(tester);
+      await openSignUp(tester);
+      await fill(tester);
+      await tester.tap(find.text('No, gracias'));
+      await tester.pumpAndSettle();
+      pending = Completer();
+      await submit(tester, 'Crear cuenta');
+      await tester.tap(find.text(marketingYesText));
+      await tester.pumpAndSettle();
+      expect(answer(tester), isFalse);
+
+      pending!.complete(_json({'error': 'Ya existe una cuenta'}, 409));
+      await tester.pumpAndSettle();
+      expect(answer(tester), isFalse);
+      await tester.tap(find.text(marketingYesText));
+      await tester.pumpAndSettle();
+      expect(answer(tester), isTrue);
+    });
+
+    for (final (button, path) in [
+      ('Crear cuenta', '/api/auth/signup'),
+      ('Entrar', '/api/auth/login'),
+    ]) {
+      testWidgets('Enter while sending does not send "$button" twice', (
+        tester,
+      ) async {
+        await pumpLogin(tester);
+        if (button == 'Crear cuenta') {
+          await openSignUp(tester);
+          await tester.tap(find.text('No, gracias'));
+        }
+        await fill(tester);
+        pending = Completer();
+        for (var i = 0; i < 2; i++) {
+          await tester.showKeyboard(field('Contraseña'));
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+        }
+        expect(sent('POST', path), hasLength(1));
+
+        // After a failure it can be sent again.
+        pending!.complete(_json({'error': 'No se ha podido'}, 500));
+        await tester.pumpAndSettle();
+        await tester.showKeyboard(field('Contraseña'));
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(sent('POST', path), hasLength(2));
+      });
+    }
 
     testWidgets('going back to sign in drops it', (tester) async {
       await pumpLogin(tester);
       await openSignUp(tester);
-      await tester.tap(find.text(marketingConsentText));
+      await tester.tap(find.text(marketingYesText));
       await tester.tap(find.text('¿Ya tienes cuenta? Inicia sesión'));
       await tester.pumpAndSettle();
-      expect(box, findsNothing);
+      expect(question, findsNothing);
 
+      await fill(tester);
       await submit(tester, 'Entrar');
       expect(body(sent('POST', '/api/auth/login').single), {
         'email': 'ana@example.com',
@@ -390,7 +820,8 @@ void main() {
       });
 
       await openSignUp(tester);
-      expect(ticked(tester), isFalse);
+      expect(answer(tester), isNull);
+      expect(find.text(_unanswered), findsNothing);
     });
   });
 
