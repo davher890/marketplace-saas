@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/marketing_consent.dart';
 import '../../widgets/password_fields.dart';
 
 /// Email + password sign in / sign up, through the API.
@@ -24,6 +25,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _isSignUp = false;
+  bool _marketingOptIn = false;
   bool _loading = false;
 
   @override
@@ -47,6 +49,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           fullName: _name.text.trim(),
           // Without it the confirmation link goes to Supabase's Site URL.
           redirectTo: authRedirectUrl(),
+          marketingOptIn: _marketingOptIn,
         );
         if (!signedIn) {
           // Email confirmation is enabled in Supabase.
@@ -128,13 +131,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     (v == null || v.length < 6) ? 'Mínimo 6 caracteres' : null,
               ),
               const SizedBox(height: 24),
+              if (_isSignUp) ...[
+                MarketingConsentField(
+                  note: 'Opcional: no hace falta para crear tu cuenta.',
+                  value: _marketingOptIn,
+                  busy: _loading,
+                  onChanged: (value) => setState(() => _marketingOptIn = value),
+                ),
+                const SizedBox(height: 24),
+              ],
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: Text(_isSignUp ? 'Crear cuenta' : 'Entrar'),
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                onPressed: () => setState(() {
+                  _isSignUp = !_isSignUp;
+                  // Never already ticked when the form shows up.
+                  _marketingOptIn = false;
+                }),
                 child: Text(
                   _isSignUp
                       ? '¿Ya tienes cuenta? Inicia sesión'

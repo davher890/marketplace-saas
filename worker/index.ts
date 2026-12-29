@@ -2,6 +2,7 @@
 // Flutter app's files are served by Cloudflare directly (wrangler.jsonc →
 // assets), with the same security headers (worker/_headers).
 import { handle } from '../server/handler';
+import { runDailyJob } from '../server/services/marketing';
 import { setAppShellSource } from '../server/services/seo';
 
 interface Env {
@@ -108,5 +109,10 @@ export default {
     const withHeaders = new Response(response.body, response);
     for (const [key, value] of Object.entries(SECURITY_HEADERS)) withHeaders.headers.set(key, value);
     return withHeaders;
+  },
+
+  /** Once a day (wrangler.jsonc → triggers). */
+  async scheduled(): Promise<void> {
+    await runDailyJob();
   },
 };

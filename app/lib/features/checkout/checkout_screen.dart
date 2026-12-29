@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +14,9 @@ import '../../models/shop_settings.dart';
 import '../../repositories/cart_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../repositories/order_repository.dart';
+import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/marketing_consent.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -45,6 +49,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _applyingCoupon = false;
   String? _couponError;
 
+  /// Whether to offer the shop's promotional emails: only to customers who
+  /// haven't accepted them. Settled before the form shows and not changed
+  /// after, so the checkbox never pushes "Realizar pedido" away from a finger.
+  /// Null while the profile loads.
+  bool? _offerMarketing;
+  String? _accountEmail;
+  bool _marketingOptIn = false;
+
+  /// An optional question can't hold up an order: past this time the form
+  /// shows without it.
+  static const _profileWait = Duration(seconds: 2);
+  late final Timer _profileTimer;
+
+  void _settleMarketingOffer(AsyncValue<Profile?> profile) {
+    if (_offerMarketing != null) return;
+    if (profile.hasError) {
+      _offerMarketing = false;
+    } else if (!profile.isLoading) {
+      _offerMarketing = profile.value?.marketingOptIn == false;
+      _accountEmail = profile.value?.email;
+    }
+  }
+
+  /// The emails go to the account's address, whatever the order's is.
+  bool get _otherContactEmail {
+    final contact = _email.text.trim().toLowerCase();
+    return _accountEmail != null &&
+        contact.isNotEmpty &&
+        contact != _accountEmail!.trim().toLowerCase();
+  }
+
   bool get _pickup => _delivery == DeliveryMethod.pickup;
 
   @override
@@ -52,10 +87,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.initState();
     // Madrid postal codes have their own rate: refresh the summary.
     _postalCode.addListener(() => setState(() {}));
+    _profileTimer = Timer(_profileWait, () {
+      if (_offerMarketing == null) setState(() => _offerMarketing = false);
+    });
   }
 
   @override
   void dispose() {
+    _profileTimer.cancel();
     for (final c in [
       _name,
       _email,
@@ -136,6 +175,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               // A coupon that gives nothing here isn't sent (the API would
               // refuse the order).
               couponCode: discount > 0 ? _coupon?.code : null,
+              marketingOptIn: _marketingOptIn,
               shippingAddress: _pickup
                   ? null
                   : ShippingAddress(
@@ -149,6 +189,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
       ref.invalidate(cartProvider);
       ref.invalidate(myOrdersProvider);
+      if (_marketingOptIn) ref.invalidate(profileProvider);
       if (mounted) context.go('/orders/${order.id}?placed=1');
     } catch (error) {
       if (mounted) showMessage(context, describeError(error));
@@ -161,6 +202,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final settings = ref.watch(shopSettingsProvider).value;
+    _settleMarketingOffer(ref.watch(profileProvider));
 
     Widget field(
       TextEditingController c,
@@ -190,6 +232,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             return const Padding(
               padding: EdgeInsets.all(48),
               child: Center(child: Text('Tu carrito está vacío.')),
+            );
+          }
+          if (_offerMarketing == null) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
             );
           }
           final shipping = _shippingFor(cart, settings);
@@ -347,6 +395,29 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (_offerMarketing!) ...[
+                    ListenableBuilder(
+                      listenable: _email,
+                      builder: (context, _) => MarketingConsentField(
+                        note: 'Opcional: no hace falta para hacer tu pedido.',
+                        value: _marketingOptIn,
+                        busy: _submitting,
+                        onChanged: (value) =>
+                            setState(() => _marketingOptIn = value),
+                        detail: _otherContactEmail
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Las recibirás en $_accountEmail, el email '
+                                  'de tu cuenta, no en el de este pedido.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   FilledButton(
                     onPressed: _submitting ? null : _placeOrder,
                     child: _submitting

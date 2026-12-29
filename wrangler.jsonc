@@ -42,6 +42,11 @@
     // Serve /app.html as is (the SEO pages read it), without redirecting to /app.
     "html_handling": "none"
   },
+  // Once a day, at 04:17 UTC: the marketing consents' housekeeping
+  // (worker/index.ts → scheduled, server/services/marketing.ts).
+  "triggers": {
+    "crons": ["17 4 * * *"]
+  },
   // SMTP can't work on Workers: emails go through Resend (RESEND_API_KEY).
   "alias": {
     "nodemailer": "./worker/no-smtp.ts"

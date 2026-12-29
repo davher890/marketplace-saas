@@ -6,6 +6,8 @@ export interface AuthUser {
   email: string | null;
   /** Name given at sign up (`user_metadata.full_name`). */
   fullName: string | null;
+  /** Ticked the promotional emails box at sign up (`user_metadata.marketing_opt_in`). */
+  marketingOptIn: boolean;
   /** Supabase client acting as this user: RLS applies to every query. */
   db: DbClient;
   /** The verified access token the request came with. */
@@ -33,6 +35,7 @@ export async function requireUser(request: Request): Promise<AuthUser> {
     id: data.user.id,
     email: data.user.email ?? null,
     fullName: typeof fullName === 'string' && fullName.trim() ? fullName.trim() : null,
+    marketingOptIn: data.user.user_metadata?.marketing_opt_in === true,
     db: supabaseForUser(token),
     accessToken: token,
   };

@@ -95,6 +95,11 @@ export const checkoutSchema = z
     shipping_address: addressSchema.nullish(),
     /** Discount code typed by the customer; checked again here. */
     coupon_code: text(60).nullish(),
+    /**
+     * true: accepts promotional emails at the account's address (not
+     * contact_email). Leaving it unticked never withdraws an earlier consent.
+     */
+    marketing_opt_in: z.boolean().optional(),
   })
   .superRefine((input, ctx) => {
     if (input.delivery_method === 'shipping' && !input.shipping_address) {

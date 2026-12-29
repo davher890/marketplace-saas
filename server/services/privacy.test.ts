@@ -66,7 +66,7 @@ test('privacy page: the policy text, anchors and date are kept', () => {
   assert.match(page, /<h2 id="cookies">Cookies<\/h2>/);
   assert.match(page, /<h2 id="eliminar-cuenta">Cómo eliminar tu cuenta<\/h2>/);
   assert.match(page, /<a href="#cookies">Cookies<\/a>/);
-  assert.match(page, /Última actualización: <time datetime="2026-12-10">10 de diciembre de 2026<\/time>/);
+  assert.match(page, /Última actualización: <time datetime="2026-12-29">29 de diciembre de 2026<\/time>/);
   const headings = [...page.split('<footer')[0].matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(headings, [
     'Quién es el responsable',
@@ -95,7 +95,7 @@ test('privacy page: each table row has a row header and labelled cells, which st
   const page = privacyPage(SITE, SETTINGS);
   assert.match(page, /<tr><th scope="row">Al crear tu cuenta<\/th><td data-label="Datos">Email, contraseña/);
   assert.match(page, /<td data-label="Para qué">Distinguir visitas[\s\S]*?<\/td><td data-label="Duración">2 años<\/td><\/tr>/);
-  assert.equal(page.match(/<th scope="row">/g)?.length, 7);
+  assert.equal(page.match(/<th scope="row">/g)?.length, 8);
   assert.match(page, /@media screen and \(max-width: 599px\) \{\s*\.table-wrap \{ overflow: visible;/);
   assert.match(page, /content: attr\(data-label\) \/ "";/);
 });
@@ -143,7 +143,7 @@ test('privacy page: indexable, with share-card metadata and WebPage JSON-LD', ()
 test('privacy page: in the sitemap (with its update date) and llms.txt, not blocked by robots.txt', () => {
   assert.match(
     sitemapXml(SITE, [], []),
-    /<url><loc>https:\/\/www\.example\.es\/privacidad<\/loc><lastmod>2026-12-10<\/lastmod><\/url>/,
+    /<url><loc>https:\/\/www\.example\.es\/privacidad<\/loc><lastmod>2026-12-29<\/lastmod><\/url>/,
   );
   assert.match(llmsTxt(SITE, []), /- \[Política de privacidad\]\(https:\/\/www\.example\.es\/privacidad\)\n/);
   assert.doesNotMatch(robotsTxt(SITE, true), /privacidad/);
@@ -183,4 +183,15 @@ test('privacy page: printing leaves just the policy, ink on white, rows unbroken
   assert.match(print, /html, body \{ background: var\(--surface\); \}/);
   assert.match(print, /\.table-wrap tr \{ break-inside: avoid; \}/);
   assert.match(print, /\.policy h2 \{ break-after: avoid; \}/);
+});
+
+test('privacy page: birth date, promotional emails, their proof and how to withdraw', () => {
+  const page = privacyPage(SITE, SETTINGS).replace(/\s+/g, ' ');
+  assert.match(page, /Nombre, teléfono y fecha de nacimiento \(opcional\)/);
+  assert.match(page, /<strong>Enviarte novedades y ofertas por email<\/strong>\. Base legal: tu consentimiento/);
+  assert.match(page, /tres años después de eliminarla/);
+  assert.match(page, /<strong>Resend<\/strong>: envío de los emails de tus pedidos y, si lo aceptas, de los de novedades y ofertas/);
+  assert.match(page, /puedes retirar tu consentimiento cuando quieras con el enlace para darte de baja/);
+  assert.match(page, /guardamos solo el justificante de ese permiso durante tres años/);
+  assert.doesNotMatch(page, /Solo te enviamos novedades de la tienda por notificación/);
 });
