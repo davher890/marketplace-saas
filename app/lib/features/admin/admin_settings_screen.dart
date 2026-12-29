@@ -95,77 +95,88 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   Widget build(BuildContext context) {
     return Form(
       key: _formKey,
-      child: ListView(
+      // Not a ListView: it disposes the fields far out of view, and the form
+      // can't validate those.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Ajustes de la tienda',
-            style: Theme.of(context).textTheme.displaySmall,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _shipping,
-            decoration: const InputDecoration(
-              labelText: 'Envío (€)',
-              helperText: 'Resto de España',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Ajustes de la tienda',
+              style: Theme.of(context).textTheme.displaySmall,
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (v) =>
-                parseCents(v ?? '') == null ? 'Importe no válido' : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _madrid,
-            decoration: const InputDecoration(
-              labelText: 'Envío en Madrid (€)',
-              helperText:
-                  'Códigos postales que empiezan por 28. Vacío: el envío normal',
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _shipping,
+              decoration: const InputDecoration(
+                labelText: 'Envío (€)',
+                helperText: 'Resto de España',
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) =>
+                  parseCents(v ?? '') == null ? 'Importe no válido' : null,
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (v) =>
-                (v ?? '').trim().isNotEmpty && parseCents(v!) == null
-                ? 'Importe no válido'
-                : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _threshold,
-            decoration: const InputDecoration(
-              labelText: 'Envío gratis a partir de (€)',
-              helperText: 'Déjalo vacío para no ofrecer envío gratis',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _madrid,
+              decoration: const InputDecoration(
+                labelText: 'Envío en Madrid (€)',
+                helperText:
+                    'Códigos postales que empiezan por 28. Vacío: el envío normal',
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isNotEmpty && parseCents(v!) == null
+                  ? 'Importe no válido'
+                  : null,
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (v) =>
-                (v ?? '').trim().isNotEmpty && parseCents(v!) == null
-                ? 'Importe no válido'
-                : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _email,
-            decoration: const InputDecoration(labelText: 'Email de contacto'),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _phone,
-            decoration: const InputDecoration(
-              labelText: 'Teléfono de contacto',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _threshold,
+              decoration: const InputDecoration(
+                labelText: 'Envío gratis a partir de (€)',
+                helperText: 'Déjalo vacío para no ofrecer envío gratis',
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isNotEmpty && parseCents(v!) == null
+                  ? 'Importe no válido'
+                  : null,
             ),
-          ),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SubmitButton(
-              busy: _saving,
-              onPressed: _save,
-              label: 'Guardar',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _email,
+              decoration: const InputDecoration(labelText: 'Email de contacto'),
             ),
-          ),
-          const SizedBox(height: 40),
-          const _BoxPricesSection(),
-          const SizedBox(height: 40),
-          const _SuppliersSection(),
-        ],
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _phone,
+              decoration: const InputDecoration(
+                labelText: 'Teléfono de contacto',
+              ),
+            ),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SubmitButton(
+                busy: _saving,
+                onPressed: _save,
+                label: 'Guardar',
+              ),
+            ),
+            const SizedBox(height: 40),
+            const _BoxPricesSection(),
+            const SizedBox(height: 40),
+            const _SuppliersSection(),
+          ],
+        ),
       ),
     );
   }
