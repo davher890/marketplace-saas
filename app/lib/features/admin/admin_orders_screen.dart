@@ -297,19 +297,16 @@ class _AdminOrderScreenState extends ConsumerState<AdminOrderScreen> {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: OutlinedButton(
-                        onPressed: _saving
-                            ? null
-                            : () => _run(
-                                () => ref
-                                    .read(orderRepositoryProvider)
-                                    .updateAdminNotes(
-                                      order.id,
-                                      _notes.text.trim(),
-                                    ),
-                                'Notas guardadas',
-                              ),
-                        child: const Text('Guardar notas'),
+                      child: SubmitButton(
+                        outlined: true,
+                        busy: _saving,
+                        onPressed: () => _run(
+                          () => ref
+                              .read(orderRepositoryProvider)
+                              .updateAdminNotes(order.id, _notes.text.trim()),
+                          'Notas guardadas',
+                        ),
+                        label: 'Guardar notas',
                       ),
                     ),
                   ],

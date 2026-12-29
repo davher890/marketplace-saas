@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/money.dart';
 import '../../core/auth.dart';
+import '../../core/theme.dart';
 import '../../models/cart.dart';
 import '../../models/coupon.dart';
 import '../../models/order.dart';
@@ -16,6 +18,7 @@ import '../../repositories/catalog_repository.dart';
 import '../../repositories/order_repository.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 import '../../widgets/marketing_consent.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -113,7 +116,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   String? _required(String? value) =>
-      (value == null || value.trim().isEmpty) ? 'Obligatorio' : null;
+      (value == null || value.trim().isEmpty) ? _requiredError : null;
 
   String? _nullIfEmpty(TextEditingController c) =>
       c.text.trim().isEmpty ? null : c.text.trim();
@@ -132,6 +135,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _coupon?.discountFor(cart.subtotalCents, shipping) ?? 0;
 
   Future<void> _applyCoupon() async {
+    // Enter in the field gets here even with the button disabled.
+    if (_applyingCoupon) return;
     final code = _couponCode.text.trim();
     if (code.isEmpty) return;
     setState(() {
@@ -153,7 +158,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _placeOrder() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting) return;
+    if (!validateForm(_formKey.currentState!)) return;
     final cart = ref.read(cartProvider).value;
     final discount = cart == null
         ? 0
@@ -212,6 +218,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       List<String>? autofill,
       int maxLines = 1,
     }) => Padding(
+      // Keeps each field's error and focus with it when the address appears or
+      // goes away.
+      key: ValueKey(c),
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: c,
@@ -308,42 +317,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       'Piso, puerta... (opcional)',
                       autofill: const [AutofillHints.streetAddressLine2],
                     ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: TextFormField(
-                              controller: _postalCode,
-                              decoration: const InputDecoration(
-                                labelText: 'Código postal *',
-                                hintText: '28010',
-                              ),
-                              validator: (v) => (v ?? '').trim().isEmpty
-                                  ? 'Obligatorio'
-                                  : isSpanishPostalCode(v)
-                                  ? null
-                                  : 'Código postal no válido',
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(5),
-                              ],
-                              autofillHints: const [AutofillHints.postalCode],
-                            ),
+                    _PostalCodeAndCity(
+                      postalCode: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextFormField(
+                          controller: _postalCode,
+                          decoration: const InputDecoration(
+                            labelText: 'Código postal *',
+                            hintText: '28010',
                           ),
+                          validator: (v) => (v ?? '').trim().isEmpty
+                              ? _requiredError
+                              : isSpanishPostalCode(v)
+                              ? null
+                              : _postalCodeError,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(5),
+                          ],
+                          autofillHints: const [AutofillHints.postalCode],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: field(
-                            _city,
-                            'Ciudad',
-                            required: true,
-                            autofill: const [AutofillHints.addressCity],
-                          ),
-                        ),
-                      ],
+                      ),
+                      city: field(
+                        _city,
+                        'Ciudad',
+                        required: true,
+                        autofill: const [AutofillHints.addressCity],
+                      ),
                     ),
                     field(
                       _province,
@@ -418,14 +419,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  FilledButton(
-                    onPressed: _submitting ? null : _placeOrder,
-                    child: _submitting
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Realizar pedido'),
+                  SubmitButton(
+                    busy: _submitting,
+                    onPressed: _placeOrder,
+                    label: 'Realizar pedido',
+                    spinner: true,
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -440,6 +438,67 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
     );
   }
+}
+
+const _requiredError = 'Obligatorio';
+const _postalCodeError = 'Código postal no válido';
+
+/// Side by side, or one above the other when the text is so large that the
+/// words of their errors wouldn't fit in a column.
+class _PostalCodeAndCity extends StatelessWidget {
+  const _PostalCodeAndCity({required this.postalCode, required this.city});
+
+  final Widget postalCode;
+  final Widget city;
+
+  /// The width a field needs not to break a postal code or a word of the
+  /// errors.
+  double _fieldWidth(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    double widthOf(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // The field's own padding, and room for the cursor.
+    const around = 2 * 16.0 + 4;
+    return around +
+        [
+          widthOf('28010', textTheme.bodyLarge),
+          for (final word in '$_requiredError $_postalCodeError'.split(' '))
+            widthOf(word, textTheme.bodySmall),
+        ].reduce(math.max).ceilToDouble();
+  }
+
+  // The brand's font may arrive later, with another width: measured again.
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: PaintingBinding.instance.systemFonts,
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final width = constraints.maxWidth;
+        final needed = _fieldWidth(context);
+        final left = math.max(needed, ((width - gap) / 3).floorToDouble());
+        final right = (width - gap - left).floorToDouble();
+        final fits = right >= needed;
+        // A Wrap either way, so the fields keep their text, error and focus.
+        return Wrap(
+          spacing: gap,
+          children: [
+            SizedBox(width: fits ? left : width, child: postalCode),
+            SizedBox(width: fits ? right : width, child: city),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// "Código de descuento" with an "Aplicar" button; once applied, the coupon
@@ -487,7 +546,7 @@ class _CouponField extends StatelessWidget {
                               'en tienda.'
                         : 'No se aplica a este pedido.',
                     style: textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
+                      color: AppColors.error,
                     ),
                   )
                 : coupon.description.isEmpty
@@ -513,7 +572,6 @@ class _CouponField extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: 'Código de descuento',
                 errorText: error,
-                errorMaxLines: 2,
               ),
               textCapitalization: TextCapitalization.characters,
               onSubmitted: (_) => onApply(),
@@ -522,14 +580,12 @@ class _CouponField extends StatelessWidget {
           const SizedBox(width: 12),
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: OutlinedButton(
-              onPressed: applying ? null : onApply,
-              child: applying
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Aplicar'),
+            child: SubmitButton(
+              outlined: true,
+              busy: applying,
+              onPressed: onApply,
+              label: 'Aplicar',
+              spinner: true,
             ),
           ),
         ],

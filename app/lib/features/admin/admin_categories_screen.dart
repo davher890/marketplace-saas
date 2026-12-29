@@ -8,6 +8,7 @@ import '../../models/category.dart';
 import '../../repositories/admin_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 
 /// Category management: the storefront menu (main categories) and their
 /// dropdowns (sub-categories). Two levels, ordered by position.
@@ -388,9 +389,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   late final _description = TextEditingController(
     text: widget.category?.description,
   );
-  late final _seoTitle = TextEditingController(
-    text: widget.category?.seoTitle,
-  );
+  late final _seoTitle = TextEditingController(text: widget.category?.seoTitle);
   late String? _parentId = widget.initialParentId;
   late bool _isActive = widget.category?.isActive ?? true;
 
@@ -421,7 +420,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -465,6 +464,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
+            // For the first field's label, half of it above the border.
+            padding: const EdgeInsets.only(top: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -549,12 +550,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
                   onChanged: (value) => setState(() => _isActive = value),
                 ),
                 if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                  Text(_error!, style: TextStyle(color: AppColors.error)),
               ],
             ),
           ),
@@ -565,10 +561,7 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
           onPressed: _saving ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Guardar'),
-        ),
+        SubmitButton(busy: _saving, onPressed: _save, label: 'Guardar'),
       ],
     );
   }

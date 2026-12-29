@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 import '../../widgets/marketing_consent.dart';
 import '../../widgets/password_fields.dart';
 
@@ -21,7 +22,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _marketingKey = GlobalKey<MarketingQuestionFieldState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// The answer to the marketing question; null until there is one.
   bool? _marketingOptIn;
   bool _loading = false;
+  bool _sendingReset = false;
 
   @override
   void dispose() {
@@ -42,17 +43,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     // Enter in the password field gets here even with the button disabled.
     if (_loading) return;
-    final invalid = _formKey.currentState!.validateGranularly();
-    if (invalid.isNotEmpty) {
-      // The first one, so that no error is left unseen above the screen.
-      final question = _marketingKey.currentState;
-      if (question != null && question.field == invalid.first) {
-        question.revealError();
-      } else {
-        scrollIntoView(() => invalid.first.context);
-      }
-      return;
-    }
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _loading = true);
     final auth = ref.read(authProvider.notifier);
 
@@ -85,11 +76,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _resetPassword() async {
+    if (_sendingReset) return;
     final email = _email.text.trim();
     if (email.isEmpty) {
       showMessage(context, 'Escribe tu email primero.');
       return;
     }
+    _sendingReset = true;
     try {
       await ref.read(profileRepositoryProvider).sendPasswordReset(email);
       if (mounted) {
@@ -100,6 +93,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (error) {
       if (mounted) showMessage(context, describeError(error));
+    } finally {
+      _sendingReset = false;
     }
   }
 
@@ -114,8 +109,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionTitle(_isSignUp ? 'Crear cuenta' : 'Iniciar sesión'),
+              // The keys keep each field's error and focus with it when
+              // another one appears or goes away above.
               if (_isSignUp) ...[
                 TextFormField(
+                  key: const ValueKey('name'),
                   controller: _name,
                   decoration: const InputDecoration(labelText: 'Nombre'),
                   autofillHints: const [AutofillHints.name],
@@ -124,6 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 12),
               ],
               TextFormField(
+                key: const ValueKey('email'),
                 controller: _email,
                 decoration: const InputDecoration(labelText: 'Email'),
                 keyboardType: TextInputType.emailAddress,
@@ -134,6 +133,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 12),
               PasswordField(
+                key: const ValueKey('password'),
                 controller: _password,
                 label: 'Contraseña',
                 autofillHints: [
@@ -148,15 +148,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 24),
               if (_isSignUp) ...[
                 MarketingQuestionField(
-                  key: _marketingKey,
                   busy: _loading,
                   onChanged: (value) => setState(() => _marketingOptIn = value),
                 ),
                 const SizedBox(height: 24),
               ],
-              FilledButton(
-                onPressed: _loading ? null : _submit,
-                child: Text(_isSignUp ? 'Crear cuenta' : 'Entrar'),
+              SubmitButton(
+                busy: _loading,
+                onPressed: _submit,
+                label: _isSignUp ? 'Crear cuenta' : 'Entrar',
               ),
               const SizedBox(height: 12),
               TextButton(

@@ -8,6 +8,7 @@ import '../../models/shop_settings.dart';
 import '../../repositories/admin_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 
 class AdminSettingsScreen extends ConsumerWidget {
   const AdminSettingsScreen({super.key});
@@ -63,7 +64,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -154,9 +155,10 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
           const SizedBox(height: 24),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton(
-              onPressed: _saving ? null : _save,
-              child: const Text('Guardar'),
+            child: SubmitButton(
+              busy: _saving,
+              onPressed: _save,
+              label: 'Guardar',
             ),
           ),
           const SizedBox(height: 40),
@@ -224,7 +226,7 @@ class _BoxPricesFormState extends ConsumerState<_BoxPricesForm> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -274,9 +276,10 @@ class _BoxPricesFormState extends ConsumerState<_BoxPricesForm> {
             ],
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('Guardar precios'),
+          SubmitButton(
+            busy: _saving,
+            onPressed: _save,
+            label: 'Guardar precios',
           ),
         ],
       ),
@@ -440,7 +443,7 @@ class _SupplierDialogState extends ConsumerState<SupplierDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -505,10 +508,7 @@ class _SupplierDialogState extends ConsumerState<SupplierDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Guardar'),
-        ),
+        SubmitButton(busy: _saving, onPressed: _save, label: 'Guardar'),
       ],
     );
   }

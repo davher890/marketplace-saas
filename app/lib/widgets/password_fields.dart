@@ -15,7 +15,6 @@ class PasswordField extends StatefulWidget {
     this.validator,
     this.errorText,
     this.autofocus = false,
-    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -25,9 +24,10 @@ class PasswordField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
+
+  /// An error that isn't the [validator]'s, e.g. the API's.
   final String? errorText;
   final bool autofocus;
-  final bool enabled;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -46,13 +46,12 @@ class _PasswordFieldState extends State<PasswordField> {
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,
       autofocus: widget.autofocus,
-      enabled: widget.enabled,
       onFieldSubmitted: widget.onSubmitted,
       onChanged: widget.onChanged,
       validator: widget.validator,
+      forceErrorText: widget.errorText,
       decoration: InputDecoration(
         labelText: widget.label,
-        errorText: widget.errorText,
         suffixIcon: IconButton(
           tooltip: _visible ? 'Ocultar contraseña' : 'Mostrar contraseña',
           icon: Icon(

@@ -153,13 +153,12 @@ class MarketingQuestionField extends StatefulWidget {
   final bool busy;
 
   @override
-  State<MarketingQuestionField> createState() => MarketingQuestionFieldState();
+  State<MarketingQuestionField> createState() => _MarketingQuestionFieldState();
 }
 
-class MarketingQuestionFieldState extends State<MarketingQuestionField> {
-  final _fieldKey = GlobalKey<FormFieldState<bool>>();
-  final _errorKey = GlobalKey();
-  // The question as a whole: focusing an answer would make it stand out.
+class _MarketingQuestionFieldState extends State<MarketingQuestionField> {
+  // Focused when there's no answer: the question as a whole, because focusing
+  // an answer would make it stand out.
   final _group = FocusNode(
     debugLabel: 'marketing question',
     skipTraversal: true,
@@ -171,22 +170,10 @@ class MarketingQuestionFieldState extends State<MarketingQuestionField> {
     super.dispose();
   }
 
-  /// What the [Form] validates.
-  FormFieldState<bool>? get field => _fieldKey.currentState;
-
-  /// Brings the error into view, after validating the form, and the keyboard
-  /// continues from the question.
-  void revealError() {
-    _group.requestFocus();
-    scrollIntoView(() => _errorKey.currentContext);
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final errorColor = Theme.of(context).colorScheme.error;
     return FormField<bool>(
-      key: _fieldKey,
       validator: (answer) =>
           answer == null ? 'Elige Sí o No para continuar' : null,
       builder: (field) => StitchedPanel(
@@ -212,7 +199,7 @@ class MarketingQuestionFieldState extends State<MarketingQuestionField> {
                       : SemanticsValidationResult.none,
                   child: ListenableBuilder(
                     listenable: _group,
-                    builder: (context, child) => _FocusRing(
+                    builder: (context, child) => FocusRing(
                       visible:
                           _group.hasPrimaryFocus &&
                           FocusManager.instance.highlightMode ==
@@ -241,7 +228,6 @@ class MarketingQuestionFieldState extends State<MarketingQuestionField> {
                         ),
                         if (field.errorText case final error?)
                           Semantics(
-                            key: _errorKey,
                             container: true,
                             // As in the text fields: where it can, the form
                             // announces its first error by itself.
@@ -249,8 +235,6 @@ class MarketingQuestionFieldState extends State<MarketingQuestionField> {
                             child: Container(
                               margin: const EdgeInsets.all(4),
                               padding: const EdgeInsets.all(8),
-                              // On the panel's green the red isn't readable
-                              // enough.
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(6),
@@ -262,14 +246,14 @@ class MarketingQuestionFieldState extends State<MarketingQuestionField> {
                                     Icons.error_outline,
                                     size: 18,
                                     applyTextScaling: true,
-                                    color: errorColor,
+                                    color: AppColors.error,
                                   ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       error,
                                       style: textTheme.bodySmall?.copyWith(
-                                        color: errorColor,
+                                        color: AppColors.error,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -401,7 +385,7 @@ class _AnswerState extends State<_Answer> {
         final selected = radio.states.contains(WidgetState.selected);
         final hovered = radio.states.contains(WidgetState.hovered);
         final duration = _motion(context, 150);
-        return _FocusRing(
+        return FocusRing(
           visible: radio.states.contains(WidgetState.focused),
           child: Padding(
             padding: const EdgeInsets.all(_Answer._margin),
@@ -463,27 +447,6 @@ class _AnswerState extends State<_Answer> {
   );
 }
 
-/// Scrolls just enough to show the widget [target] gives, if it's out of view,
-/// once the next frame is laid out (e.g. with the errors of a form).
-void scrollIntoView(BuildContext? Function() target) {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    final context = target();
-    if (context == null || !context.mounted) return;
-    // Only one of them scrolls.
-    for (final policy in const [
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-    ]) {
-      Scrollable.ensureVisible(
-        context,
-        duration: _motion(context, 200),
-        curve: Curves.easeOutCubic,
-        alignmentPolicy: policy,
-      );
-    }
-  });
-}
-
 Duration _motion(BuildContext context, int milliseconds) =>
     MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
@@ -519,24 +482,6 @@ class _PrivacyPolicyLink extends StatelessWidget {
   );
 }
 
-/// The ring that marks the keyboard focus. It takes no space.
-class _FocusRing extends StatelessWidget {
-  const _FocusRing({required this.visible, required this.child});
-
-  final bool visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    position: DecorationPosition.foreground,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(8),
-      border: visible ? Border.all(color: AppColors.forest, width: 2) : null,
-    ),
-    child: child,
-  );
-}
-
 /// At least 48 px tall, with a clear ring when it has the keyboard focus.
 class _Tappable extends StatefulWidget {
   const _Tappable({required this.onTap, required this.child});
@@ -566,7 +511,7 @@ class _TappableState extends State<_Tappable> {
         // The ring marks the focus: Material's grey made it look disabled.
         focusColor: AppColors.sageLight,
         hoverColor: AppColors.forest.withValues(alpha: 0.06),
-        child: _FocusRing(
+        child: FocusRing(
           visible: ring,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),

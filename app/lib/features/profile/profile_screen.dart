@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 import '../../widgets/marketing_consent.dart';
 import '../../widgets/password_fields.dart';
 
@@ -99,7 +100,9 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Enter in the last field gets here even with the button disabled.
+    if (_saving) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -166,9 +169,10 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
             const SizedBox(height: 20),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('Guardar'),
+              child: SubmitButton(
+                busy: _saving,
+                onPressed: _save,
+                label: 'Guardar',
               ),
             ),
           ],
@@ -283,7 +287,9 @@ class _PasswordCardState extends ConsumerState<_PasswordCard> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Enter in the last field gets here even with the button disabled.
+    if (_saving) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref
@@ -333,9 +339,10 @@ class _PasswordCardState extends ConsumerState<_PasswordCard> {
               const SizedBox(height: 20),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: _saving ? null : _submit,
-                  child: const Text('Cambiar contraseña'),
+                child: SubmitButton(
+                  busy: _saving,
+                  onPressed: _submit,
+                  label: 'Cambiar contraseña',
                 ),
               ),
             ],
@@ -359,6 +366,7 @@ class _RecoveryCardState extends ConsumerState<_RecoveryCard> {
   bool _sending = false;
 
   Future<void> _send() async {
+    if (_sending) return;
     setState(() => _sending = true);
     try {
       await ref
@@ -391,9 +399,11 @@ class _RecoveryCardState extends ConsumerState<_RecoveryCard> {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerRight,
-            child: OutlinedButton(
-              onPressed: _sending || widget.email == null ? null : _send,
-              child: const Text('Enviar enlace'),
+            child: SubmitButton(
+              outlined: true,
+              busy: _sending,
+              onPressed: widget.email == null ? null : _send,
+              label: 'Enviar enlace',
             ),
           ),
         ],
@@ -466,6 +476,7 @@ class _DeleteAccountDialog extends ConsumerStatefulWidget {
 }
 
 class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  final _formKey = GlobalKey<FormState>();
   final _password = TextEditingController();
   bool _deleting = false;
   String? _error;
@@ -477,6 +488,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   }
 
   Future<void> _delete() async {
+    if (_deleting) return;
     setState(() {
       _deleting = true;
       _error = null;
@@ -492,6 +504,10 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
           _deleting = false;
           _error = describeError(error);
         });
+        // Once the field has the error.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) validateForm(_formKey.currentState!);
+        });
       }
     }
   }
@@ -501,6 +517,8 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
     final colors = Theme.of(context).colorScheme;
     return AlertDialog(
       title: const Text('¿Eliminar tu cuenta?'),
+      // With large text, the field and its error may not fit.
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,14 +528,16 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
             'confirmarla.',
           ),
           const SizedBox(height: 16),
-          PasswordField(
-            controller: _password,
-            label: 'Contraseña',
-            autofocus: true,
-            enabled: !_deleting,
-            errorText: _error,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _password.text.isEmpty ? null : _delete(),
+          Form(
+            key: _formKey,
+            child: PasswordField(
+              controller: _password,
+              label: 'Contraseña',
+              autofocus: true,
+              errorText: _error,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _password.text.isEmpty ? null : _delete(),
+            ),
           ),
         ],
       ),
@@ -526,13 +546,14 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
           onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
+        SubmitButton(
           style: FilledButton.styleFrom(
             backgroundColor: colors.error,
             foregroundColor: colors.onError,
           ),
-          onPressed: _deleting || _password.text.isEmpty ? null : _delete,
-          child: const Text('Eliminar'),
+          busy: _deleting,
+          onPressed: _password.text.isEmpty ? null : _delete,
+          label: 'Eliminar',
         ),
       ],
     );

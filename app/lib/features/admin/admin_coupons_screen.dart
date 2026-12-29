@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../models/coupon.dart';
 import '../../repositories/admin_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 
 final _day = DateFormat('dd/MM/yyyy');
 
@@ -249,6 +250,8 @@ class CouponDialog extends ConsumerStatefulWidget {
 
 class _CouponDialogState extends ConsumerState<CouponDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _datesField = GlobalKey<FormFieldState<void>>();
+  final _datesFocus = FocusNode();
   late final _code = TextEditingController(text: widget.coupon?.code);
   late final _description = TextEditingController(
     text: widget.coupon?.description,
@@ -272,11 +275,11 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
   late DiscountType _type = widget.coupon?.discountType ?? DiscountType.amount;
   late bool _isActive = widget.coupon?.isActive ?? true;
   bool _saving = false;
-  bool _datesMissing = false;
   String? _error;
 
   @override
   void dispose() {
+    _datesFocus.dispose();
     _code.dispose();
     _description.dispose();
     _amount.dispose();
@@ -303,17 +306,13 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
       errorInvalidRangeText: 'Las fechas no son válidas',
     );
     if (picked != null) {
-      setState(() {
-        _dates = picked;
-        _datesMissing = false;
-      });
+      setState(() => _dates = picked);
+      _datesField.currentState?.validate();
     }
   }
 
   Future<void> _save() async {
-    final formOk = _formKey.currentState!.validate();
-    setState(() => _datesMissing = _dates == null);
-    if (!formOk || _dates == null) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -353,7 +352,6 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final errorColor = Theme.of(context).colorScheme.error;
     final used = (widget.coupon?.uses ?? 0) > 0;
 
     return AlertDialog(
@@ -363,6 +361,8 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
+            // For the first field's label, half of it above the border.
+            padding: const EdgeInsets.only(top: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,24 +401,36 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
                 const SizedBox(height: 8),
                 Text('Validez *', style: textTheme.labelLarge),
                 const SizedBox(height: 4),
-                OutlinedButton.icon(
-                  onPressed: _pickDates,
-                  icon: const Icon(Icons.date_range_outlined),
-                  label: Text(
-                    _dates == null
-                        ? 'Elegir fechas'
-                        : 'Del ${_day.format(_dates!.start)} '
-                              'al ${_day.format(_dates!.end)}',
+                FormField<void>(
+                  key: _datesField,
+                  validator: (_) => _dates == null ? 'Elige las fechas' : null,
+                  builder: (field) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        focusNode: _datesFocus,
+                        onPressed: _pickDates,
+                        icon: const Icon(Icons.date_range_outlined),
+                        label: Text(
+                          _dates == null
+                              ? 'Elegir fechas'
+                              : 'Del ${_day.format(_dates!.start)} '
+                                    'al ${_day.format(_dates!.end)}',
+                        ),
+                      ),
+                      if (field.errorText case final error?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            error,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (_datesMissing)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Elige las fechas',
-                      style: TextStyle(color: errorColor, fontSize: 12),
-                    ),
-                  ),
                 const SizedBox(height: 16),
                 Text('Restricción de uso', style: textTheme.labelLarge),
                 const SizedBox(height: 4),
@@ -497,7 +509,7 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
                   onChanged: (value) => setState(() => _isActive = value),
                 ),
                 if (_error != null)
-                  Text(_error!, style: TextStyle(color: errorColor)),
+                  Text(_error!, style: TextStyle(color: AppColors.error)),
               ],
             ),
           ),
@@ -508,10 +520,7 @@ class _CouponDialogState extends ConsumerState<CouponDialog> {
           onPressed: _saving ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Guardar'),
-        ),
+        SubmitButton(busy: _saving, onPressed: _save, label: 'Guardar'),
       ],
     );
   }
