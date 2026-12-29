@@ -240,12 +240,14 @@ class AuthController extends Notifier<AuthSession?> implements TokenSource {
   }
 
   /// Creates the account. Returns false when it has to be confirmed by email
-  /// first (no session yet).
+  /// first (no session yet). [marketingOptIn]: whether the customer accepted
+  /// the shop's promotional emails.
   Future<bool> signUp({
     required String email,
     required String password,
     String? fullName,
     String? redirectTo,
+    bool? marketingOptIn,
   }) async {
     final json =
         await _api.post('/api/auth/signup', {
@@ -254,6 +256,7 @@ class AuthController extends Notifier<AuthSession?> implements TokenSource {
               if (fullName != null && fullName.isNotEmpty)
                 'full_name': fullName,
               'redirect_to': ?redirectTo,
+              'marketing_opt_in': ?marketingOptIn,
             })
             as Map<String, dynamic>;
     final session = json['session'];

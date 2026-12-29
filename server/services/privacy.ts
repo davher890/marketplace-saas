@@ -1,7 +1,7 @@
 // The privacy policy (/privacidad): a standalone page like the FAQ and
 // /nosotros, with the shop's backdrop, fonts and footer. Its former address,
 // /privacidad.html (Google Play links to it), redirects here (worker/index.ts).
-// The wording is the owner's (last updated 10 December 2026): change it only
+// The wording is the owner's (last updated 29 December 2026): change it only
 // with a new date. The contact email and phone come from the shop settings.
 import { escapeHtml, SHOP_NAME, SITE_CSS, siteFooterHtml, stitchSvg, storeId } from './seo';
 import type { ShopSettings } from './settings';
@@ -25,7 +25,7 @@ export const PRIVACY_DESCRIPTION =
  * When the wording last changed (ISO date): the page's dateModified and its
  * sitemap lastmod. Keep in step with "Última actualización" on the page.
  */
-export const PRIVACY_UPDATED = '2026-12-10';
+export const PRIVACY_UPDATED = '2026-12-29';
 
 /** schema.org WebPage for the policy, tied to the shop's Store node. */
 export function privacyJsonLd(site: string): object {
@@ -283,7 +283,7 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
     <div class="page-title">
       <h1>Política de privacidad</h1>
       ${stitchSvg(140, 'title-stitch')}
-      <p class="updated">Última actualización: <time datetime="${PRIVACY_UPDATED}">10 de diciembre de 2026</time></p>
+      <p class="updated">Última actualización: <time datetime="${PRIVACY_UPDATED}">29 de diciembre de 2026</time></p>
     </div>
     <article class="policy">
     <p>Esta política explica qué datos personales recoge Doña Galleta en su tienda online y en su app
@@ -299,7 +299,9 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
     ${h2('datos-que-recogemos')}
     ${table('Qué datos recogemos', ['Cuándo', 'Datos'], [
       ['Al crear tu cuenta', 'Email, contraseña (guardada cifrada, nunca la vemos) y nombre.'],
-      ['En tu perfil, si los añades', 'Nombre y teléfono.'],
+      ['En tu perfil, si los añades', 'Nombre, teléfono y fecha de nacimiento (opcional).'],
+      ['Si aceptas recibir novedades y ofertas por email', `Tu elección y su justificante: tu email, la
+          fecha, dónde lo aceptaste (o te diste de baja) y el texto que aceptaste.`],
       ['Al hacer un pedido', `Nombre, teléfono, email de contacto, dirección de envío, notas del pedido,
           textos de personalización (por ejemplo, un nombre para bordar) y los productos que compras.`],
       ['Mientras compras', 'Los productos que añades al carrito.'],
@@ -318,6 +320,13 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
         contactarte sobre el pago o el envío). Te enviamos un email al hacer el pedido y cada vez que cambia
         su estado (pagado, en preparación, listo, enviado, entregado o cancelado). Base legal: la ejecución del
         contrato de compra.</li>
+      <li><strong>Enviarte novedades y ofertas por email</strong>. Base legal: tu consentimiento, que das al
+        marcar la casilla (nunca viene marcada) y puedes retirar cuando quieras desde el enlace que llevan
+        todos esos emails o en <em>Mi perfil</em>. Si te das de baja, seguirás recibiendo los emails de tus
+        pedidos.</li>
+      <li><strong>Poder tener un detalle contigo por tu cumpleaños</strong>, si añades tu fecha de nacimiento. Base
+        legal: tu consentimiento, que das al añadirla y retiras al borrarla en <em>Mi perfil</em>. Solo te
+        escribiremos por ello si además has aceptado recibir novedades y ofertas por email.</li>
       <li><strong>Enviarte notificaciones en la app de Android</strong>, como novedades de la tienda. Base legal:
         tu consentimiento, que das al permitir las notificaciones y puedes retirar cuando quieras desde los
         ajustes de Android.</li>
@@ -326,12 +335,16 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
       <li><strong>Saber cómo se usa la web para mejorarla</strong> (páginas visitadas, de dónde llegan las
         visitas, qué dispositivo se usa). Base legal: tu consentimiento, que puedes retirar cuando quieras.</li>
     </ul>
-    <p>No vendemos ni cedemos tus datos a terceros. Solo te enviamos novedades de la tienda por notificación si
-      las has permitido.</p>
+    <p>No vendemos ni cedemos tus datos a terceros. Solo te enviamos novedades de la tienda si las has
+      aceptado: por email, si marcaste la casilla, o por notificación, si las permitiste en la app.</p>
 
     ${h2('conservacion')}
     <ul>
       <li><strong>Datos de la cuenta, perfil y carrito:</strong> hasta que elimines tu cuenta.</li>
+      <li><strong>Tu permiso para recibir novedades y ofertas por email:</strong> hasta que lo retires o
+        elimines tu cuenta. Para poder demostrar que nos lo diste, guardamos su justificante (email, fecha,
+        dónde y texto aceptado, y las bajas) mientras tengas cuenta y tres años después de eliminarla;
+        entonces se borra automáticamente.</li>
       <li><strong>Identificador para notificaciones:</strong> hasta que desinstales la app o dejes de recibir
         notificaciones.</li>
       <li><strong>Pedidos:</strong> durante los plazos que exige la ley para la contabilidad y los impuestos
@@ -350,7 +363,8 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
       <li><strong>Firebase Cloud Messaging</strong> (Google Ireland Ltd.): envío de notificaciones a la app de
         Android.</li>
       <li><strong>Gmail</strong> (Google Ireland Ltd.): envío de los emails de tu cuenta.</li>
-      <li><strong>Resend</strong>: envío de los emails de tus pedidos.</li>
+      <li><strong>Resend</strong>: envío de los emails de tus pedidos y, si lo aceptas, de los de novedades y ofertas,
+        y gestión de las bajas. Para estos últimos le damos solo tu email.</li>
     </ul>
     <p>Algunos de estos proveedores pueden tratar datos fuera del Espacio Económico Europeo. En ese caso lo
       hacen con las garantías que exige el RGPD, como las cláusulas contractuales tipo de la Comisión Europea.</p>
@@ -372,8 +386,11 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
     ${h2('tus-derechos')}
     <p>Puedes pedir acceder a tus datos, rectificarlos, suprimirlos, oponerte a su tratamiento, limitarlo o
       recibirlos en un formato portable escribiendo a
-      ${mailLink(email)}. Tu nombre y teléfono puedes
-      cambiarlos tú mismo en <em>Mi perfil</em>.</p>
+      ${mailLink(email)}. Tu nombre, teléfono y fecha
+      de nacimiento puedes cambiarlos tú mismo en <em>Mi perfil</em>.</p>
+    <p>Si aceptaste recibir novedades y ofertas por email, puedes retirar tu consentimiento cuando quieras con el
+      enlace para darte de baja que lleva cada uno de esos emails, en <em>Mi perfil</em> o escribiéndonos. Retirarlo
+      no afecta a los emails que ya te enviamos.</p>
     <p>Si crees que no hemos tratado bien tus datos, puedes reclamar ante la
       <a href="https://www.aepd.es">Agencia Española de Protección de Datos</a>.</p>
 
@@ -386,7 +403,8 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
         desde el email de tu cuenta y la eliminaremos en un plazo máximo de 30 días.</li>
     </ul>
     <p>Al eliminarla se borran tus datos de acceso, tu perfil y tu carrito. Los pedidos se conservan sin estar
-      ligados a tu cuenta durante el plazo legal indicado arriba.</p>
+      ligados a tu cuenta durante el plazo legal indicado arriba. Si alguna vez aceptaste recibir novedades y
+      ofertas por email, dejamos de enviártelas y guardamos solo el justificante de ese permiso durante tres años.</p>
 
     ${h2('cambios')}
     <p>Si cambiamos esta política, publicaremos la nueva versión en esta página con su fecha de actualización.</p>

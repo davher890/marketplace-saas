@@ -18,6 +18,7 @@ class CheckoutRequest {
     this.contactEmail,
     this.customerNotes,
     this.couponCode,
+    this.marketingOptIn = false,
   });
 
   final String shippingName;
@@ -32,6 +33,10 @@ class CheckoutRequest {
   /// Discount code; the API checks it again and works out the discount.
   final String? couponCode;
 
+  /// Accepts the shop's promotional emails. Only sent when true: an order
+  /// never withdraws them.
+  final bool marketingOptIn;
+
   Map<String, dynamic> toJson() => {
     'delivery_method': deliveryMethod.name,
     'shipping_name': shippingName,
@@ -41,6 +46,7 @@ class CheckoutRequest {
     'contact_email': contactEmail,
     'customer_notes': customerNotes,
     if (couponCode != null) 'coupon_code': couponCode,
+    if (marketingOptIn) 'marketing_opt_in': true,
   };
 }
 

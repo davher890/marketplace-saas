@@ -169,6 +169,15 @@ void main() {
     expect(repository.calls, ['reset ana@example.com']);
   });
 
+  const consentProof =
+      'Si alguna vez aceptaste recibir novedades y ofertas por email, '
+      'guardaremos la prueba de ese permiso durante 3 años.';
+
+  testWidgets('says what is kept after deleting the account', (tester) async {
+    await pumpProfile(tester);
+    expect(find.textContaining(consentProof), findsOneWidget);
+  });
+
   testWidgets('deleting the account asks for the password', (tester) async {
     await pumpProfile(tester);
     await tester.tap(find.text('Eliminar mi cuenta'));
@@ -189,6 +198,7 @@ void main() {
     await pumpProfile(tester, isAdmin: true);
     final button = find.widgetWithText(OutlinedButton, 'Eliminar mi cuenta');
     expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    expect(find.textContaining(consentProof), findsNothing);
   });
 
   test('validatePhone', () {

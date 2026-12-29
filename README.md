@@ -135,6 +135,7 @@ Flutter app ──(everything: data, sign in, sessions; Bearer <access token>)�
 ```
 auth.users ─1:1─ profiles (role: customer | admin)
      ├─1:N─ push_devices (admins' phones, for notifications)
+     ├─1:N─ marketing_consent_events (proof of each yes / no to promotional emails)
      │
      ├─1:1─ carts ─1:N─ cart_items ──N:1─┐
      │                                   │
@@ -201,7 +202,8 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
 | New order: a push notification to every admin's Android device, and an email to the shop's mailbox and every admin (reply goes to the customer) and to the customer. A failed notification or email never fails the checkout; devices FCM no longer knows are removed | `push.ts`, `orderEmails.ts` |
 | Status change: the customer gets an email for in preparation, ready, shipped, delivered and cancelled (not for going back to received), and another when the order is marked paid | `orders.ts`, `orderEmails.ts` |
 | Admin summary (*Resumen*): orders received / in preparation / ready / shipped, unpaid orders and their total, and for the chosen period (this month, last 3 months, this year, all) the amount billed (paid, not cancelled orders), average order, delivered / cancelled, shipping vs pickup, a table per month (Spain's time zone, each month downloadable as a CSV file: a browser download on the web, the share sheet on Android; *Columnas del Excel* picks which columns the file has and in what order, saved for the shop in `shop_settings.order_export_columns`) and the 5 best sellers. The order list is split into *En curso*, *Históricos* and *Sin pagar* (`?vista=`, `?estado=`) | `orderSummary.ts`, app `admin_summary_screen.dart` |
-| Profile: name and phone editable (phone validated); email fixed | `profiles.ts` |
+| Profile: name, phone and birth date editable (phone validated); email fixed | `profiles.ts` |
+| Promotional emails: only to customers who tick the box (never ticked beforehand) at sign up, checkout or *Mi perfil*, for the account's email. Leaving it unticked at checkout changes nothing. Each yes or no is saved with its date, origin and accepted text, and copied to Resend. Resend's webhook can only withdraw consent. The history is kept for 3 years after the account is deleted, then purged. See [Promotional emails](#promotional-emails) | `marketing.ts`, app `marketing_consent.dart` |
 | Password change: needs the current password, except within an hour of opening a recovery link. Supabase then ends every session of the user, so the API returns a new one for this device. Deleting the account also asks for the password | `sessions.ts`, `profiles.ts` |
 
 ## Setup
@@ -237,6 +239,13 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
    - `…14_product_costs.sql`: suppliers, box prices, the cost of each product
      and variant, and the costs saved with each order line. The admin
      product list reads the costs, so run it before deploying.
+   - `…15_ready_status.sql`: the *Listo* (`ready`) order status.
+   - `…16_category_seo_title.sql`: the categories' title for Google, and longer
+     descriptions.
+   - `…17_product_seo_title.sql`: the products' title for Google.
+   - `…18_profile_birth_date.sql`: the customer's birth date.
+   - `…19_marketing_consent.sql`: who accepted promotional emails, and the proof
+     of it. `GET /api/me` reads it, so run it before deploying.
 
    All but the first are safe to run more than once. Once `…09` has run, don't
    re-run the earlier ones (they would create empty tables in `public` again);
@@ -288,7 +297,10 @@ SITE_URL=https://shop.xn--doagalleta-u9a.es
 | `API_BASE_URL` | Leave empty: the deployed web app calls the API on its own origin | Web build |
 | `FIREBASE_SERVICE_ACCOUNT` | Optional. Service account key JSON on one line, see [Push notifications](#6-push-notifications). Secret | API |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Optional. The mail server for order emails, see [Emails](#8-emails). `SMTP_PASSWORD` is secret | API |
-| `RESEND_API_KEY` | Optional. Sends the emails through [Resend](https://resend.com)'s HTTP API instead of SMTP (required on Cloudflare), see [Emails](#8-emails). Secret | API |
+| `RESEND_API_KEY` | Optional. Sends the emails through [Resend](https://resend.com)'s HTTP API instead of SMTP (required on Cloudflare), see [Emails](#8-emails). It needs **Full access** for [promotional emails](#promotional-emails). Secret | API |
+| `RESEND_TOPIC_ID` | Optional. The Topic of the promotional emails. Without it, consents are saved but not sent to Resend, see [Promotional emails](#promotional-emails) | API |
+| `RESEND_SEGMENT_ID` | Optional. The Segment that customers who accept are added to; Resend only sends a broadcast to the contacts of a segment | API |
+| `RESEND_WEBHOOK_SECRET` | Signing secret of Resend's webhook (`whsec_…`). Without it, unsubscribes made from an email don't reach the shop. Secret | API |
 | `EMAIL_FROM` | Sender, e.g. `"Doña Galleta" <donagalletashop@gmail.com>`. With SMTP it's optional and defaults to "Doña Galleta" and `SMTP_USER`; with Resend it's required and must be on a domain verified there | API |
 | `SITE_URL` | Optional. The shop's address, for the links in emails and the canonical URLs, sitemap and link previews (without it, the address the request came to) | API |
 
@@ -414,6 +426,8 @@ value until the next upload.
   - Collected: email, name, phone, address, purchase history and "other user content"
     (order notes and personalisation texts). They are needed for the app to work and
     for account management, and are not shared with third parties.
+  - Also collected, optional: date of birth. The email is used for marketing too, only
+    for customers who accept it.
   - Data is encrypted in transit and users can request deletion.
   - No ads, analytics or location.
 - Target audience: adults (18+). The shop sells gifts for children but isn't aimed at them.
@@ -541,6 +555,49 @@ How it works:
 - Without custom SMTP, **Supabase's own emails** (confirm account, recover password)
   only reach the project's team members, at 2 per hour. With Gmail as custom SMTP in
   Authentication → Emails → SMTP Settings, they reach everyone.
+
+#### Promotional emails
+
+They are written and sent by hand in Resend (*Broadcasts*). The shop keeps who accepted
+them and copies it to Resend's contacts, sending only the email address
+([`server/services/marketing.ts`](server/services/marketing.ts)).
+
+Setup, once:
+
+1. Run the migration `…19_marketing_consent.sql` **before** deploying: without it,
+   `GET /api/me` fails.
+2. Resend → *API Keys*: the key in `RESEND_API_KEY` needs **Full access**. A sending-only
+   key can't manage contacts.
+3. *Audience → Topics*: create "Novedades y ofertas" with default subscription
+   **Opt-out** (it can't be changed later). Its ID is `RESEND_TOPIC_ID`.
+4. *Audience → Segments*: create one for the customers who accept. Its ID is
+   `RESEND_SEGMENT_ID`.
+5. *Webhooks*: add `https://shop.xn--doagalleta-u9a.es/api/webhooks/resend` with the
+   events `contact.updated`, `contact.topics.updated` and `email.complained`. Its signing
+   secret is `RESEND_WEBHOOK_SECRET`.
+6. Add the three variables to the Worker (*Settings → Variables and secrets*), the
+   webhook's as a secret.
+
+For each broadcast, choose the segment **and** the topic, and put the unsubscribe link
+in the footer: `{{{RESEND_UNSUBSCRIBE_URL}}}`.
+
+How it works:
+
+- **Accepting**: only the shop's checkboxes give consent. The one ticked at sign up is
+  recorded once the email is confirmed.
+- **Withdrawing**: in *Mi perfil*, with the link in the email or by marking an email as
+  spam (order emails included). Order emails are still sent.
+- **The accepted text** is stored as proof. It is in `marketing.ts` (`CONSENT_TEXT`) and
+  in the app (`marketingConsentText` in
+  [`marketing_consent.dart`](app/lib/widgets/marketing_consent.dart)): change both
+  together, `npm test` fails if they differ.
+- **Deleting the account** removes the contact from Resend. The history of consents is
+  kept for 3 years as proof, as the privacy policy says.
+- **Daily job**, at 04:17 UTC (`triggers` in `wrangler.jsonc`): retries what couldn't be
+  sent to Resend, finishes removing deleted accounts and purges the history older than
+  those 3 years. To stay within the 50 requests per run of Cloudflare's free plan, it
+  handles up to 7 pending customers and 10 deleted accounts a day; the rest wait for the
+  next day.
 
 ### 9. Search engines (SEO)
 
@@ -680,7 +737,7 @@ needs the admin role.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/health` | Health check. |
-| POST | `/api/auth/signup` | `{email, password, full_name?, redirect_to?}` → `{session, confirmation_required}` (`session` is null until the email is confirmed). |
+| POST | `/api/auth/signup` | `{email, password, full_name?, marketing_opt_in?, redirect_to?}` → `{session, confirmation_required}` (`session` is null until the email is confirmed). |
 | POST | `/api/auth/login` | `{email, password}` → session `{access_token, refresh_token, expires_at, user}`. |
 | POST | `/api/auth/refresh` | `{refresh_token}` → new session (each refresh token works once). |
 | POST | `/api/auth/logout` | Ends the caller's session (its refresh token stops working). |
@@ -690,11 +747,11 @@ needs the admin role.
 | GET | `/api/products?featured=true`, `?category=<slug>`, `?q=<text>`, `&sort=price\|price_desc\|name` | Active products with variants and images; a category includes its sub-categories (404 if it doesn't exist). Cheapest first by default (lowest active variant price, as shown on the cards); `name` is alphabetical in Spanish. |
 | GET | `/api/products/:slug` | One active product (404 if not found or inactive). |
 | GET | `/api/settings` | Shipping and contact settings. |
-| GET / PATCH / DELETE | `/api/me` | Current profile (created on first call) / update `{full_name, phone}` / delete the account with `{password}`. The email can't be changed. Deleting keeps the orders (without `user_id`) and is refused for admins. |
+| GET / PATCH / DELETE | `/api/me` | Current profile (created on first call) / update `{full_name, phone, birth_date, marketing_opt_in}` / delete the account with `{password}`. The email can't be changed. Deleting keeps the orders (without `user_id`) and is refused for admins. |
 | GET | `/api/cart` | Cart with nested products and totals. |
 | POST | `/api/cart/items` | Add `{variant_id, quantity, customization, choices}`. `choices` is the value picked in each choice list, by list name. |
 | PATCH / DELETE | `/api/cart/items/:id` | Set `{quantity}` (0 removes) / remove. |
-| POST | `/api/checkout` | Place an order from the cart; `coupon_code` is optional. |
+| POST | `/api/checkout` | Place an order from the cart; `coupon_code` is optional, and so is `marketing_opt_in` (`true` accepts promotional emails; `false` changes nothing). |
 | POST | `/api/checkout/coupon` | `{code}` → `{code, description, discount_type, amount_cents, percent}` if the customer can use it today, or 409 with a `code` saying why not (`coupon_not_found`, `coupon_inactive`, `coupon_not_started`, `coupon_expired`, `coupon_already_used`). |
 | GET | `/api/orders`, `/api/orders/:id` | Own orders (admins can open any order). |
 | POST | `/api/orders/:id/cancel` | Cancel an order that is still received and not paid (admins: any order). |
@@ -705,6 +762,7 @@ needs the admin role.
 | PUT | `/api/admin/orders/export-columns` | `{ "columns": ["order_number", "total", …] }`: the file's columns in order (at least one, no repeats). The default list is saved as `NULL`, so columns added later show up. |
 | GET | `/api/admin/orders/:id/costs` | What the order cost: each article (`unit_cost_cents`, box, `line_cost_cents`), each supplier's transport once, `total_cost_cents`, and whether some article has no cost (`missing_costs`) or was worked out with today's costs (`estimated`). |
 | PATCH | `/api/admin/orders/:id` | `{status?, paid?, admin_notes?}`. |
+| POST | `/api/webhooks/resend` | Resend's unsubscribes and spam complaints. No session: the signature is checked (401 if it's wrong). |
 | POST | `/api/devices` | Register an app install for push notifications: `{fid, platform: "android"}`. With a session it is linked to that user, without one to nobody. |
 | POST | `/api/admin/devices` | The same, for older app builds (admins only). |
 | GET / POST | `/api/admin/categories` | All categories (including inactive, with `product_count`) / create `{name, slug, parent_id, description, is_active}`. |

@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/marketing_consent.dart';
 import '../../widgets/password_fields.dart';
 
-/// "Mi perfil": personal details, password change, password recovery and
-/// account deletion.
+/// "Mi perfil": personal details, promotional emails, password change,
+/// password recovery and account deletion.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -30,6 +31,11 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       // Keyed by id so the form resets if the account changes.
                       _DetailsCard(key: ValueKey(profile.id), profile: profile),
+                      const SizedBox(height: 24),
+                      _MarketingCard(
+                        key: ValueKey('marketing-${profile.id}'),
+                        profile: profile,
+                      ),
                       const SizedBox(height: 24),
                       const _PasswordCard(),
                       const SizedBox(height: 24),
@@ -167,6 +173,88 @@ class _DetailsCardState extends ConsumerState<_DetailsCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Accepts or withdraws from the shop's promotional emails. Saved as soon as
+/// the box is touched: leaving is as easy as joining.
+class _MarketingCard extends ConsumerStatefulWidget {
+  const _MarketingCard({super.key, required this.profile});
+
+  final Profile profile;
+
+  @override
+  ConsumerState<_MarketingCard> createState() => _MarketingCardState();
+}
+
+class _MarketingCardState extends ConsumerState<_MarketingCard> {
+  late bool _optIn = widget.profile.marketingOptIn;
+  bool _saving = false;
+
+  @override
+  void didUpdateWidget(_MarketingCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Changed somewhere else, e.g. with the link in an email.
+    if (!_saving &&
+        widget.profile.marketingOptIn != oldWidget.profile.marketingOptIn) {
+      _optIn = widget.profile.marketingOptIn;
+    }
+  }
+
+  Future<void> _save(bool optIn) async {
+    final previous = _optIn;
+    setState(() {
+      _optIn = optIn;
+      _saving = true;
+    });
+    try {
+      final saved = await ref
+          .read(profileRepositoryProvider)
+          .updateMarketingOptIn(optIn);
+      if (!mounted) return;
+      ref.invalidate(profileProvider);
+      // What the API says it stored, not what was asked for.
+      setState(() {
+        _optIn = saved.marketingOptIn;
+        _saving = false;
+      });
+      showMessage(
+        context,
+        _optIn
+            ? 'Recibirás nuestras novedades y ofertas por email.'
+            : 'Ya no recibirás novedades ni ofertas por email.',
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _optIn = previous;
+          _saving = false;
+        });
+        showMessage(context, describeError(error));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The sentence tells what is stored: it waits for the API's answer.
+    final receiving = _saving ? !_optIn : _optIn;
+    return _Section(
+      title: 'Novedades y ofertas',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MarketingConsentField(value: _optIn, busy: _saving, onChanged: _save),
+          const SizedBox(height: 12),
+          Text(
+            receiving
+                ? 'Ahora las recibes en ${widget.profile.email ?? 'tu email'}. '
+                      'Desmarca la casilla para dejar de recibirlas.'
+                : 'Ahora no recibes novedades ni ofertas por email.',
+          ),
+        ],
       ),
     );
   }
@@ -346,7 +434,9 @@ class _DeleteAccountCard extends StatelessWidget {
                 : 'Se borrarán tu perfil, tu carrito y tus datos de acceso. '
                       'Los pedidos que hayas hecho se conservan, sin estar '
                       'ligados a ninguna cuenta, porque la tienda está obligada '
-                      'a guardar sus ventas.',
+                      'a guardar sus ventas. Si alguna vez aceptaste recibir '
+                      'novedades y ofertas por email, guardaremos la prueba de '
+                      'ese permiso durante 3 años.',
           ),
           const SizedBox(height: 16),
           Align(

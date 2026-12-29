@@ -6,6 +6,7 @@ import * as catalog from './services/catalog';
 import * as costs from './services/costs';
 import * as coupons from './services/coupons';
 import * as categories from './services/categories';
+import * as marketing from './services/marketing';
 import * as orderEmails from './services/orderEmails';
 import * as orderExport from './services/orderExport';
 import * as orderSummary from './services/orderSummary';
@@ -113,10 +114,15 @@ export const router = new Router()
   // --- Checkout and customer orders -----------------------------------------
   .post('/api/checkout', async ({ request }) => {
     const user = await requireUser(request);
-    const order = await orders.placeOrder(user, await readBody(request, orders.checkoutSchema));
+    const input = await readBody(request, orders.checkoutSchema);
+    const order = await orders.placeOrder(user, input);
     // Awaited so the work isn't cut off once the response is sent. They
     // never throw, so a failed notification or email doesn't fail the checkout.
-    await Promise.all([push.notifyAdminsOfOrder(order), orderEmails.sendNewOrderEmails(order)]);
+    await Promise.all([
+      push.notifyAdminsOfOrder(order),
+      orderEmails.sendNewOrderEmails(order),
+      input.marketing_opt_in ? marketing.grantFromCheckout(user) : null,
+    ]);
     return new Reply({ order }, 201);
   })
   // The customer applies a discount code: is it usable, and what does it give?
@@ -138,6 +144,12 @@ export const router = new Router()
     const user = await requireUser(request);
     return orders.cancelOrder(user, params.id, await isAdmin(user));
   })
+
+  // --- Webhooks (no session: the signature is checked instead) ---------------
+  // Resend: unsubscribes and spam complaints from promotional emails.
+  .post('/api/webhooks/resend', async ({ request }) =>
+    marketing.handleResendWebhook(request.headers, await request.text()),
+  )
 
   // --- Push notification devices (any app install, signed in or not) --------
   .post('/api/devices', async ({ request }) => {

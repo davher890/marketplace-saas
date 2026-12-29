@@ -133,6 +133,55 @@ class _StitchPainter extends CustomPainter {
   bool shouldRepaint(_StitchPainter oldDelegate) => oldDelegate.color != color;
 }
 
+/// A light panel with a running stitch around it, like a sewn-on label: for
+/// something apart from the form or page it sits in.
+class StitchedPanel extends StatelessWidget {
+  const StitchedPanel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.sageLight.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: CustomPaint(
+      painter: const _StitchedBorderPainter(),
+      child: Padding(padding: const EdgeInsets.all(8), child: child),
+    ),
+  );
+}
+
+class _StitchedBorderPainter extends CustomPainter {
+  const _StitchedBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.mauve
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(4),
+          const Radius.circular(10),
+        ),
+      );
+    const dash = 7.0, gap = 5.0;
+    for (final metric in outline.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += dash + gap) {
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StitchedBorderPainter oldDelegate) => false;
+}
+
 /// Fades and lifts [child] in after [delay]: used for the staggered entrance
 /// of product cards. Only opacity and transform change, never the layout, so
 /// nothing shifts. Skipped when the system asks for reduced motion.

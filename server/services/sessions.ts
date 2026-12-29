@@ -73,6 +73,8 @@ export const signUpSchema = z.object({
   email,
   password: newPassword,
   full_name: z.string().trim().max(120).optional(),
+  /** Accepts promotional emails (services/marketing.ts). */
+  marketing_opt_in: z.boolean().optional(),
   redirect_to: redirectTo,
 });
 
@@ -98,7 +100,9 @@ export async function signIn(input: z.infer<typeof signInSchema>): Promise<Sessi
 
 /**
  * Creates the account. With email confirmation on (the default), there is no
- * session until the user opens the link, and `session` is null.
+ * session until the user opens the link, and `session` is null. Accepting
+ * promotional emails is kept in the user's metadata until then: it's recorded
+ * when their profile is created (profiles.ts), once the email is confirmed.
  */
 export async function signUp(
   input: z.infer<typeof signUpSchema>,
@@ -107,7 +111,10 @@ export async function signUp(
     email: input.email,
     password: input.password,
     options: {
-      data: input.full_name ? { full_name: input.full_name } : undefined,
+      data: {
+        ...(input.full_name ? { full_name: input.full_name } : {}),
+        ...(input.marketing_opt_in ? { marketing_opt_in: true } : {}),
+      },
       emailRedirectTo: input.redirect_to,
     },
   });

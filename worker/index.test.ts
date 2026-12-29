@@ -114,3 +114,10 @@ test('the Worker answers /nosotros/ with a 301 to /nosotros, with the security h
   assert.equal(faq.status, 301);
   assert.equal(faq.headers.get('Location'), 'https://shop.example/preguntas-frecuentes');
 });
+
+test('wrangler.jsonc runs the Worker\'s daily job once a day, off the hour', () => {
+  const config = readFileSync(join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
+  const [, minute] = /"crons": \["(\d+) \d+ \* \* \*"\]/.exec(config) ?? assert.fail('one daily cron');
+  assert.notEqual(Number(minute), 0);
+  assert.equal(typeof worker.scheduled, 'function');
+});

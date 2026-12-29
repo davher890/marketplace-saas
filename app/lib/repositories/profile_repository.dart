@@ -13,6 +13,7 @@ class Profile {
     this.fullName,
     this.phone,
     this.birthDate,
+    this.marketingOptIn = false,
   });
 
   final String id;
@@ -24,6 +25,9 @@ class Profile {
   final DateTime? birthDate;
   final bool isAdmin;
 
+  /// Whether the customer accepted the shop's promotional emails.
+  final bool marketingOptIn;
+
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
     id: json['id'] as String,
     email: json['email'] as String?,
@@ -31,6 +35,7 @@ class Profile {
     phone: json['phone'] as String?,
     birthDate: DateTime.tryParse(json['birth_date'] as String? ?? ''),
     isAdmin: json['is_admin'] as bool? ?? false,
+    marketingOptIn: json['marketing_opt_in'] == true,
   );
 }
 
@@ -92,6 +97,13 @@ class ProfileRepository {
       'phone': phone,
       'birth_date': birthDate == null ? '' : isoDate(birthDate),
     });
+    return Profile.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Accepts or withdraws from the shop's promotional emails; the other
+  /// details stay as they are.
+  Future<Profile> updateMarketingOptIn(bool optIn) async {
+    final json = await _api.patch('/api/me', {'marketing_opt_in': optIn});
     return Profile.fromJson(json as Map<String, dynamic>);
   }
 
