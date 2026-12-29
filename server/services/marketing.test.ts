@@ -6,7 +6,7 @@ import { beforeEach, mock, test } from 'node:test';
 
 import worker from '../../worker/index';
 import { handle } from '../handler';
-import { CONSENT_TEXT, runDailyJob, validSignature } from './marketing';
+import { CONSENT_TEXT, runDailyJob, SIGNUP_CONSENT_TEXT, validSignature } from './marketing';
 
 // The real API against fake Supabase and Resend servers (fetch is replaced:
 // nothing leaves this process).
@@ -293,7 +293,7 @@ test('a change made while Resend answers is sent too, and never marked as done b
 
 // --- Sign up -------------------------------------------------------------------
 
-test('sign up keeps the choice in the metadata, only when ticked', async () => {
+test('sign up keeps the choice in the metadata, only when it is yes', async () => {
   const account = { email: EMAIL, password: 'secret1' };
   assert.equal((await api('POST', '/api/auth/signup', { ...account, marketing_opt_in: true })).status, 201);
   await api('POST', '/api/auth/signup', { ...account, marketing_opt_in: false });
@@ -307,6 +307,10 @@ test('the first GET /api/me records the sign up consent, once, and never after a
   assert.equal((await api('GET', '/api/me')).body.marketing_opt_in, true);
   await api('GET', '/api/me');
   assert.deepEqual(history(), ['+signup']);
+  assert.equal(
+    events()[0].consent_text,
+    '¿Quieres recibir novedades y ofertas de Doña Galleta por email? Puedes darte de baja cuando quieras. Sí, quiero',
+  );
   await api('PATCH', '/api/me', { marketing_opt_in: false });
   assert.equal((await api('GET', '/api/me')).body.marketing_opt_in, false);
   assert.deepEqual(history(), ['+signup', '-profile']);
@@ -355,6 +359,7 @@ test('checkout: ticking the box accepts for the account email, not the contact e
   const { status, body } = await api('POST', '/api/checkout', { ...order, marketing_opt_in: true });
   assert.equal(status, 201, JSON.stringify(body));
   assert.deepEqual(events().map((event) => [event.email, event.source]), [[EMAIL, 'checkout']]);
+  assert.equal(events()[0].consent_text, CONSENT_TEXT);
   assert.equal(profile().marketing_opt_in, true);
 });
 
@@ -538,9 +543,17 @@ test('daily job: a full run stays within 50 requests', async () => {
   assert.equal(requests, 44);
 });
 
-test('the stored consent text is the one the app shows', () => {
+/** A top-level text constant of the app, made of adjacent string literals. */
+function appText(name: string): string {
   const dart = readFileSync(join(__dirname, '../../app/lib/widgets/marketing_consent.dart'), 'utf8');
-  const [, literals] = /const marketingConsentText =([^;]*);/.exec(dart) ?? assert.fail('marketingConsentText not found');
-  const shown = [...literals.matchAll(/'([^']*)'/g)].map(([, part]) => part).join('');
-  assert.equal(shown, CONSENT_TEXT);
+  const [, literals] = new RegExp(`const ${name} =([^;]*);`).exec(dart) ?? assert.fail(`${name} not found`);
+  return [...literals.matchAll(/'([^']*)'/g)].map(([, part]) => part).join('');
+}
+
+test('the stored consent text is the one next to the app\'s checkbox', () => {
+  assert.equal(appText('marketingConsentText'), CONSENT_TEXT);
+});
+
+test('the stored sign up consent text is the app\'s question and its "yes" answer', () => {
+  assert.equal(`${appText('marketingQuestionText')} ${appText('marketingYesText')}`, SIGNUP_CONSENT_TEXT);
 });

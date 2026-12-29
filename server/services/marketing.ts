@@ -26,9 +26,16 @@ import { check, now, supabaseAdmin, unwrap } from '../supabase';
 // Without the key or the topic nothing is sent to Resend, and the changes wait.
 // Logs carry user ids, never email addresses.
 
-/** The text next to the checkbox in the app, stored with each consent as proof. */
+// What the customer accepts, exactly as the app shows it: stored with each
+// consent as proof. Change it here and in the app together.
+
+/** The checkbox at checkout and in "Mi perfil". */
 export const CONSENT_TEXT =
   'Quiero recibir novedades y ofertas de Doña Galleta por email. Puedo darme de baja cuando quiera.';
+
+/** Sign up asks a Yes/No question instead: the question, a space and the "yes" answer. */
+export const SIGNUP_CONSENT_TEXT =
+  '¿Quieres recibir novedades y ofertas de Doña Galleta por email? Puedes darte de baja cuando quieras. Sí, quiero';
 
 type GrantSource = 'signup' | 'checkout' | 'profile';
 type WithdrawalSource = 'profile' | 'resend_unsubscribe' | 'resend_complaint';
@@ -96,17 +103,18 @@ async function grant(customer: Customer, source: GrantSource): Promise<void> {
     state = { marketing_opt_in: false, marketing_opt_in_at: null };
   }
   if (state.marketing_opt_in) return;
-  // The box ticked at sign up only counts until the customer decides again.
+  // The "yes" given at sign up only counts until the customer decides again.
   if (source === 'signup' && state.marketing_opt_in_at !== null) return;
 
   const email = customer.email?.toLowerCase();
   if (!email) throw badRequest('This account has no email');
   // The same time in both tables: withdraw() compares them.
   const at = now();
+  const consentText = source === 'signup' ? SIGNUP_CONSENT_TEXT : CONSENT_TEXT;
   const event = unwrap(
     await db
       .from('marketing_consent_events')
-      .insert({ user_id: customer.id, email, granted: true, source, consent_text: CONSENT_TEXT, created_at: at })
+      .insert({ user_id: customer.id, email, granted: true, source, consent_text: consentText, created_at: at })
       .select('id')
       .single(),
   ) as { id: number };
@@ -162,14 +170,14 @@ async function withdraw(userId: string, email: string, source: WithdrawalSource,
 }
 
 // -----------------------------------------------------------------------------
-// The shop's checkboxes
+// Consent given or withdrawn in the shop
 // -----------------------------------------------------------------------------
 
 /** The switch in "Mi perfil". Throws if it can't be saved; Resend may catch up later. */
 export async function setConsentFromProfile(user: AuthUser, granted: boolean): Promise<void> {
   if (granted) return grant(user, 'profile');
   if (user.marketingOptIn) {
-    // Ticked at sign up but maybe not recorded yet: a "no" now must stop that.
+    // Accepted at sign up but maybe not recorded yet: a "no" now must stop that.
     const { error } = await supabaseAdmin()
       .from('profiles')
       .update({ marketing_opt_in_at: now() })
@@ -190,7 +198,7 @@ export async function grantFromCheckout(user: AuthUser): Promise<void> {
   }
 }
 
-/** The box ticked at sign up, once the account is confirmed. Never throws: the next GET /api/me tries again. */
+/** The "yes" given at sign up, once the account is confirmed. Never throws: the next GET /api/me tries again. */
 export async function grantFromSignup(user: AuthUser): Promise<void> {
   try {
     await grant(user, 'signup');
