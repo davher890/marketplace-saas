@@ -443,325 +443,339 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
       child: Column(
         children: [
           Expanded(
-            child: ListView(
+            // Not a ListView: it disposes the fields far out of view, and the
+            // form can't validate those.
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => context.go('/admin/products'),
-                      icon: const Icon(Icons.arrow_back),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _isNew ? 'Nuevo producto' : _p!.name,
-                        style: textTheme.displaySmall,
-                      ),
-                    ),
-                    if (!_isNew)
-                      IconButton(
-                        tooltip: 'Ver en la tienda',
-                        onPressed: () => _viewInStore(_p!.slug),
-                        icon: const Icon(Icons.open_in_new),
-                      ),
-                    if (!_isNew)
-                      IconButton(
-                        tooltip: 'Duplicar',
-                        onPressed: _duplicating ? null : _duplicate,
-                        icon: _duplicating
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.content_copy_outlined),
-                      ),
-                    if (!_isNew)
-                      IconButton(
-                        tooltip: 'Eliminar',
-                        onPressed: _delete,
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _Section(
-                  title: 'Información',
-                  children: [
-                    TextFormField(
-                      controller: _name,
-                      decoration: const InputDecoration(labelText: 'Nombre *'),
-                      validator: (v) =>
-                          (v ?? '').trim().isEmpty ? 'Obligatorio' : null,
-                    ),
-                    TextFormField(
-                      controller: _slug,
-                      decoration: const InputDecoration(
-                        labelText: 'URL (slug) *',
-                        helperText: 'Se usa en /product/<slug>',
-                      ),
-                      onChanged: (_) => _slugEdited = true,
-                      validator: (v) =>
-                          RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$').hasMatch(v ?? '')
-                          ? null
-                          : 'Solo minúsculas, números y guiones',
-                    ),
-                    const SizedBox(height: 8),
-                    _categoriesField(),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _price,
-                            decoration: const InputDecoration(
-                              labelText: 'Precio (€) *',
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            validator: (v) => parseCents(v ?? '') == null
-                                ? 'Importe no válido'
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _cost,
-                            decoration: const InputDecoration(
-                              labelText: 'Coste (€)',
-                              helperText: 'Solo lo ves tú',
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            validator: (v) =>
-                                (v ?? '').trim().isNotEmpty &&
-                                    parseCents(v!) == null
-                                ? 'Importe no válido'
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    _CostFields(
-                      supplierId: _supplierId,
-                      boxSize: _boxSize,
-                      onSupplier: (id) => setState(() => _supplierId = id),
-                      onBoxSize: (size) => setState(() => _boxSize = size),
-                    ),
-                    RichTextField(
-                      controller: _description,
-                      labelText: 'Descripción',
-                    ),
-                    TextFormField(
-                      controller: _seoTitle,
-                      decoration: const InputDecoration(
-                        labelText: 'Título para Google',
-                        hintText:
-                            'p. ej. Marcapáginas personalizado con nombre',
-                        helperText:
-                            'Opcional. Si lo dejas vacío, se usa el nombre',
-                      ),
-                      maxLength: 70,
-                    ),
-                    SwitchListTile(
-                      title: const Text('Visible en la tienda'),
-                      value: _isActive,
-                      onChanged: (v) => setState(() => _isActive = v),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Destacado en la portada'),
-                      value: _isFeatured,
-                      onChanged: (v) => setState(() => _isFeatured = v),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Personalizable'),
-                      subtitle: const Text(
-                        'El cliente escribe un texto (p. ej. un nombre)',
-                      ),
-                      value: _isCustomizable,
-                      onChanged: (v) => setState(() => _isCustomizable = v),
-                    ),
-                    if (_isCustomizable)
-                      TextFormField(
-                        controller: _customizationLabel,
-                        decoration: const InputDecoration(
-                          labelText: 'Texto a pedir al cliente',
-                          hintText: 'Nombre del bebé',
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _Section(
-                  title: 'Opciones a elegir',
-                  children: [
-                    const Text(
-                      'Listas de las que el cliente elige un valor, p. ej. el color '
-                      'del lazo. No cambian el precio: para eso, usa '
-                      'variantes.',
-                    ),
-                    for (final (index, field) in _choiceFields.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: TextFormField(
-                                controller: field.label,
-                                decoration: const InputDecoration(
-                                  labelText: 'Nombre',
-                                  hintText: 'Color del lazo',
-                                ),
-                                validator: (v) => (v ?? '').trim().isEmpty
-                                    ? 'Ponle un nombre'
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              flex: 3,
-                              child: TextFormField(
-                                controller: field.options,
-                                decoration: const InputDecoration(
-                                  labelText: 'Valores, separados por comas',
-                                  hintText: 'Rojo, Azul, Verde',
-                                ),
-                                validator: (v) =>
-                                    _ChoiceFieldControllers.split(
-                                      v ?? '',
-                                    ).isEmpty
-                                    ? 'Añade al menos un valor'
-                                    : null,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Quitar lista',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => setState(
-                                () => _choiceFields.removeAt(index).dispose(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (_choiceFields.length < 10)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.add),
-                          label: const Text('Añadir lista'),
-                          onPressed: () => setState(
-                            () => _choiceFields.add(_ChoiceFieldControllers()),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _Section(
-                  title: 'Variantes',
-                  children: [
-                    const Text(
-                      'Opciones que cambian el precio, p. ej. tamaño y '
-                      'material. Se crea una variante por cada combinación de '
-                      'valores; desactiva las que no vendas.',
-                    ),
-                    for (final (index, option) in _options.indexed)
-                      Padding(
-                        key: ObjectKey(option),
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: TextFormField(
-                                controller: option.name,
-                                decoration: const InputDecoration(
-                                  labelText: 'Opción',
-                                  hintText: 'Tamaño',
-                                ),
-                                validator: (v) {
-                                  final name = (v ?? '').trim().toLowerCase();
-                                  if (name.isEmpty) return 'Ponle un nombre';
-                                  final repeated = _options
-                                      .where(
-                                        (o) =>
-                                            o.name.text.trim().toLowerCase() ==
-                                            name,
-                                      )
-                                      .length;
-                                  return repeated > 1
-                                      ? 'Nombre repetido'
-                                      : null;
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              flex: 3,
-                              child: TextFormField(
-                                controller: option.values,
-                                decoration: const InputDecoration(
-                                  labelText: 'Valores, separados por comas',
-                                  hintText: '8 cm, 10 cm, 12 cm',
-                                ),
-                                validator: (v) =>
-                                    _ChoiceFieldControllers.split(
-                                      v ?? '',
-                                    ).isEmpty
-                                    ? 'Añade al menos un valor'
-                                    : null,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Quitar opción',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _removeOption(index),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (_options.length < maxOptions)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.add),
-                          label: const Text('Añadir opción'),
-                          onPressed: _addOption,
-                        ),
-                      ),
-                    for (final variant in _variants)
-                      _VariantEditor(
-                        key: ObjectKey(variant),
-                        fields: variant,
-                        onChanged: () => setState(() {}),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_isNew)
-                  const _Section(
-                    title: 'Imágenes',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Text('Guarda el producto para poder añadir imágenes.'),
+                      IconButton(
+                        onPressed: () => context.go('/admin/products'),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                      Expanded(
+                        child: Text(
+                          _isNew ? 'Nuevo producto' : _p!.name,
+                          style: textTheme.displaySmall,
+                        ),
+                      ),
+                      if (!_isNew)
+                        IconButton(
+                          tooltip: 'Ver en la tienda',
+                          onPressed: () => _viewInStore(_p!.slug),
+                          icon: const Icon(Icons.open_in_new),
+                        ),
+                      if (!_isNew)
+                        IconButton(
+                          tooltip: 'Duplicar',
+                          onPressed: _duplicating ? null : _duplicate,
+                          icon: _duplicating
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.content_copy_outlined),
+                        ),
+                      if (!_isNew)
+                        IconButton(
+                          tooltip: 'Eliminar',
+                          onPressed: _delete,
+                          icon: const Icon(Icons.delete_outline),
+                        ),
                     ],
-                  )
-                else
-                  _ImagesEditor(
-                    product: widget.product!,
-                    onChanged: () => _invalidateCatalog(_p!.id),
                   ),
-                const SizedBox(height: 16),
-              ],
+                  const SizedBox(height: 16),
+                  _Section(
+                    title: 'Información',
+                    children: [
+                      TextFormField(
+                        controller: _name,
+                        decoration: const InputDecoration(
+                          labelText: 'Nombre *',
+                        ),
+                        validator: (v) =>
+                            (v ?? '').trim().isEmpty ? 'Obligatorio' : null,
+                      ),
+                      TextFormField(
+                        controller: _slug,
+                        decoration: const InputDecoration(
+                          labelText: 'URL (slug) *',
+                          helperText: 'Se usa en /product/<slug>',
+                        ),
+                        onChanged: (_) => _slugEdited = true,
+                        validator: (v) =>
+                            RegExp(
+                              r'^[a-z0-9]+(-[a-z0-9]+)*$',
+                            ).hasMatch(v ?? '')
+                            ? null
+                            : 'Solo minúsculas, números y guiones',
+                      ),
+                      const SizedBox(height: 8),
+                      _categoriesField(),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _price,
+                              decoration: const InputDecoration(
+                                labelText: 'Precio (€) *',
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              validator: (v) => parseCents(v ?? '') == null
+                                  ? 'Importe no válido'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _cost,
+                              decoration: const InputDecoration(
+                                labelText: 'Coste (€)',
+                                helperText: 'Solo lo ves tú',
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              validator: (v) =>
+                                  (v ?? '').trim().isNotEmpty &&
+                                      parseCents(v!) == null
+                                  ? 'Importe no válido'
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _CostFields(
+                        supplierId: _supplierId,
+                        boxSize: _boxSize,
+                        onSupplier: (id) => setState(() => _supplierId = id),
+                        onBoxSize: (size) => setState(() => _boxSize = size),
+                      ),
+                      RichTextField(
+                        controller: _description,
+                        labelText: 'Descripción',
+                      ),
+                      TextFormField(
+                        controller: _seoTitle,
+                        decoration: const InputDecoration(
+                          labelText: 'Título para Google',
+                          hintText:
+                              'p. ej. Marcapáginas personalizado con nombre',
+                          helperText:
+                              'Opcional. Si lo dejas vacío, se usa el nombre',
+                        ),
+                        maxLength: 70,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Visible en la tienda'),
+                        value: _isActive,
+                        onChanged: (v) => setState(() => _isActive = v),
+                      ),
+                      SwitchListTile(
+                        title: const Text('Destacado en la portada'),
+                        value: _isFeatured,
+                        onChanged: (v) => setState(() => _isFeatured = v),
+                      ),
+                      SwitchListTile(
+                        title: const Text('Personalizable'),
+                        subtitle: const Text(
+                          'El cliente escribe un texto (p. ej. un nombre)',
+                        ),
+                        value: _isCustomizable,
+                        onChanged: (v) => setState(() => _isCustomizable = v),
+                      ),
+                      if (_isCustomizable)
+                        TextFormField(
+                          controller: _customizationLabel,
+                          decoration: const InputDecoration(
+                            labelText: 'Texto a pedir al cliente',
+                            hintText: 'Nombre del bebé',
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _Section(
+                    title: 'Opciones a elegir',
+                    children: [
+                      const Text(
+                        'Listas de las que el cliente elige un valor, p. ej. el color '
+                        'del lazo. No cambian el precio: para eso, usa '
+                        'variantes.',
+                      ),
+                      for (final (index, field) in _choiceFields.indexed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: field.label,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Nombre',
+                                    hintText: 'Color del lazo',
+                                  ),
+                                  validator: (v) => (v ?? '').trim().isEmpty
+                                      ? 'Ponle un nombre'
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: field.options,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Valores, separados por comas',
+                                    hintText: 'Rojo, Azul, Verde',
+                                  ),
+                                  validator: (v) =>
+                                      _ChoiceFieldControllers.split(
+                                        v ?? '',
+                                      ).isEmpty
+                                      ? 'Añade al menos un valor'
+                                      : null,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Quitar lista',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => setState(
+                                  () => _choiceFields.removeAt(index).dispose(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (_choiceFields.length < 10)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.add),
+                            label: const Text('Añadir lista'),
+                            onPressed: () => setState(
+                              () =>
+                                  _choiceFields.add(_ChoiceFieldControllers()),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _Section(
+                    title: 'Variantes',
+                    children: [
+                      const Text(
+                        'Opciones que cambian el precio, p. ej. tamaño y '
+                        'material. Se crea una variante por cada combinación de '
+                        'valores; desactiva las que no vendas.',
+                      ),
+                      for (final (index, option) in _options.indexed)
+                        Padding(
+                          key: ObjectKey(option),
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: option.name,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Opción',
+                                    hintText: 'Tamaño',
+                                  ),
+                                  validator: (v) {
+                                    final name = (v ?? '').trim().toLowerCase();
+                                    if (name.isEmpty) return 'Ponle un nombre';
+                                    final repeated = _options
+                                        .where(
+                                          (o) =>
+                                              o.name.text
+                                                  .trim()
+                                                  .toLowerCase() ==
+                                              name,
+                                        )
+                                        .length;
+                                    return repeated > 1
+                                        ? 'Nombre repetido'
+                                        : null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: option.values,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Valores, separados por comas',
+                                    hintText: '8 cm, 10 cm, 12 cm',
+                                  ),
+                                  validator: (v) =>
+                                      _ChoiceFieldControllers.split(
+                                        v ?? '',
+                                      ).isEmpty
+                                      ? 'Añade al menos un valor'
+                                      : null,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Quitar opción',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _removeOption(index),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (_options.length < maxOptions)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.add),
+                            label: const Text('Añadir opción'),
+                            onPressed: _addOption,
+                          ),
+                        ),
+                      for (final variant in _variants)
+                        _VariantEditor(
+                          key: ObjectKey(variant),
+                          fields: variant,
+                          onChanged: () => setState(() {}),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (_isNew)
+                    const _Section(
+                      title: 'Imágenes',
+                      children: [
+                        Text('Guarda el producto para poder añadir imágenes.'),
+                      ],
+                    )
+                  else
+                    _ImagesEditor(
+                      product: widget.product!,
+                      onChanged: () => _invalidateCatalog(_p!.id),
+                    ),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           ),
           _SaveBar(
@@ -948,17 +962,23 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            for (final child in children)
-              Padding(padding: const EdgeInsets.only(bottom: 12), child: child),
-          ],
+    // Painted apart, so scrolling a product with many variants stays smooth.
+    return RepaintBoundary(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              for (final child in children)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: child,
+                ),
+            ],
+          ),
         ),
       ),
     );
