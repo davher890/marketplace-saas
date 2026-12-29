@@ -174,6 +174,33 @@ void main() {
     expect(requests, isEmpty);
   });
 
+  testWidgets('saving goes to the first thing missing, the dates included', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('Nuevo cupón'));
+    await tester.pumpAndSettle();
+    bool focused(Finder finder) =>
+        Focus.of(tester.element(finder)).hasPrimaryFocus;
+
+    await tapVisible(tester, find.text('Guardar'));
+    final code = find.descendant(
+      of: find.widgetWithText(TextFormField, 'Código *'),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(code).focusNode.hasPrimaryFocus, isTrue);
+
+    await tester.enterText(code, 'NAVIDAD');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Euros de descuento *'),
+      '5',
+    );
+    await tapVisible(tester, find.text('Guardar'));
+    expect(focused(find.text('Elegir fechas')), isTrue);
+    expect(find.text('Elige las fechas').hitTestable(), findsOneWidget);
+    expect(requests, isEmpty);
+  });
+
   testWidgets('"Cupones" is in the admin menu, which still fits a phone', (
     tester,
   ) async {

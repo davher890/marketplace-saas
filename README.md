@@ -797,3 +797,9 @@ npm run typecheck && npm test                  # API
 npm run gen:site-links                         # after editing shared/site_links.json
 cd app && flutter analyze && flutter test      # Flutter
 ```
+
+New forms in the app: call `validateForm`
+([`form_validation.dart`](app/lib/widgets/form_validation.dart)) instead of
+`validate()`, so the first field with an error scrolls into view and gets the focus,
+and send with a `SubmitButton` ([`common.dart`](app/lib/widgets/common.dart)), which
+keeps the keyboard focus while sending. Error text uses `AppColors.error`.

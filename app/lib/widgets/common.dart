@@ -349,3 +349,123 @@ class CategoryTabButton extends StatelessWidget {
     );
   }
 }
+
+/// The button that sends a form. While [busy] it's disabled like any other,
+/// for the eye and for screen readers, but it keeps the keyboard focus, which
+/// a plain disabled button hands over to whatever comes next.
+class SubmitButton extends StatefulWidget {
+  const SubmitButton({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+    this.spinner = false,
+    this.outlined = false,
+    this.style,
+  });
+
+  final String label;
+  final bool busy;
+
+  /// Null when the form can't be sent yet: then it's a plain disabled button.
+  final VoidCallback? onPressed;
+
+  /// Whether a spinner takes the place of [label] while [busy].
+  final bool spinner;
+
+  /// An [OutlinedButton] instead of a [FilledButton].
+  final bool outlined;
+  final ButtonStyle? style;
+
+  @override
+  State<SubmitButton> createState() => _SubmitButtonState();
+}
+
+class _SubmitButtonState extends State<SubmitButton> {
+  final _button = FocusNode();
+
+  /// Around the button: holds the focus while the button can't.
+  late final _holder = FocusNode(canRequestFocus: widget.busy);
+
+  @override
+  void didUpdateWidget(SubmitButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.busy == oldWidget.busy) return;
+    final (from, to) = widget.busy ? (_button, _holder) : (_holder, _button);
+    to.canRequestFocus = widget.busy || widget.onPressed != null;
+    if (from.hasPrimaryFocus && to.canRequestFocus) to.requestFocus();
+    if (!widget.busy) _holder.canRequestFocus = false;
+  }
+
+  @override
+  void dispose() {
+    _button.dispose();
+    _holder.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = widget.busy;
+    final onPressed = busy ? null : widget.onPressed;
+    final spinning = busy && widget.spinner;
+    // The label stays underneath, for its name and so the button keeps its size.
+    final child = Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: spinning ? 0 : 1,
+          alwaysIncludeSemantics: true,
+          child: Text(widget.label),
+        ),
+        if (spinning)
+          const Positioned.fill(
+            child: ExcludeSemantics(
+              child: OverflowBox(
+                minWidth: 20,
+                maxWidth: 20,
+                minHeight: 20,
+                maxHeight: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+    final button = widget.outlined
+        ? OutlinedButton(
+            focusNode: _button,
+            style: widget.style,
+            onPressed: onPressed,
+            child: child,
+          )
+        : FilledButton(
+            focusNode: _button,
+            style: widget.style,
+            onPressed: onPressed,
+            child: child,
+          );
+    // One control for screen readers: the button, focused through the holder.
+    return MergeSemantics(
+      child: Focus(
+        focusNode: _holder,
+        includeSemantics: false,
+        child: ListenableBuilder(
+          listenable: _holder,
+          builder: (context, child) => Semantics(
+            focusable: busy ? true : null,
+            focused: busy ? _holder.hasPrimaryFocus : null,
+            child: FocusRing(
+              visible:
+                  _holder.hasPrimaryFocus &&
+                  FocusManager.instance.highlightMode ==
+                      FocusHighlightMode.traditional,
+              child: child!,
+            ),
+          ),
+          child: button,
+        ),
+      ),
+    );
+  }
+}

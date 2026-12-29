@@ -16,6 +16,7 @@ import '../../repositories/admin_repository.dart';
 import '../../repositories/product_image_repository.dart';
 import '../../repositories/catalog_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 
 /// Loads the product to edit (or starts a new one) and shows the form.
 class ProductFormScreen extends ConsumerWidget {
@@ -242,7 +243,7 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!validateForm(_formKey.currentState!)) return;
     if (_variants.length > maxVariants) {
       showMessage(
         context,

@@ -182,6 +182,24 @@ class _StitchedBorderPainter extends CustomPainter {
   bool shouldRepaint(_StitchedBorderPainter oldDelegate) => false;
 }
 
+/// The ring that marks the keyboard focus. It takes no space.
+class FocusRing extends StatelessWidget {
+  const FocusRing({super.key, required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(8),
+      border: visible ? Border.all(color: AppColors.forest, width: 2) : null,
+    ),
+    child: child,
+  );
+}
+
 /// Fades and lifts [child] in after [delay]: used for the staggered entrance
 /// of product cards. Only opacity and transform change, never the layout, so
 /// nothing shifts. Skipped when the system asks for reduced motion.

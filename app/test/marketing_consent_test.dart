@@ -13,6 +13,7 @@ import 'package:dona_galleta/repositories/api_client.dart';
 import 'package:dona_galleta/repositories/cart_repository.dart';
 import 'package:dona_galleta/repositories/catalog_repository.dart';
 import 'package:dona_galleta/repositories/profile_repository.dart';
+import 'package:dona_galleta/widgets/form_validation.dart';
 import 'package:dona_galleta/widgets/marketing_consent.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -334,7 +335,6 @@ void main() {
   group('the question', () {
     late List<bool> changes;
     late GlobalKey<FormState> form;
-    late GlobalKey<MarketingQuestionFieldState> question;
 
     Future<void> pumpQuestion(
       WidgetTester tester, {
@@ -349,7 +349,6 @@ void main() {
       addTearDown(tester.view.reset);
       changes = [];
       form = GlobalKey();
-      question = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
           builder: (context, child) => MediaQuery(
@@ -367,11 +366,7 @@ void main() {
                 child: Column(
                   children: [
                     SizedBox(height: above),
-                    MarketingQuestionField(
-                      key: question,
-                      busy: busy,
-                      onChanged: changes.add,
-                    ),
+                    MarketingQuestionField(busy: busy, onChanged: changes.add),
                     const SizedBox(height: 2000),
                   ],
                 ),
@@ -504,8 +499,7 @@ void main() {
 
     testWidgets('an error below the screen scrolls into view', (tester) async {
       await pumpQuestion(tester, size: const Size(400, 600), above: 800);
-      form.currentState!.validate();
-      question.currentState!.revealError();
+      expect(validateForm(form.currentState!), isFalse);
       await tester.pumpAndSettle();
       expect(find.text(_unanswered).hitTestable(), findsOneWidget);
 
@@ -526,8 +520,7 @@ void main() {
         const Offset(0, -900),
       );
       await tester.pumpAndSettle();
-      form.currentState!.validate();
-      question.currentState!.revealError();
+      expect(validateForm(form.currentState!), isFalse);
       await tester.pumpAndSettle();
       expect(find.text(_unanswered).hitTestable(), findsOneWidget);
     });

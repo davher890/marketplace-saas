@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth.dart';
 import '../../repositories/profile_repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/form_validation.dart';
 import '../../widgets/password_fields.dart';
 
 /// Opened from the password recovery email. The link signs the user in (the
@@ -32,7 +33,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Enter in the last field gets here even with the button disabled.
+    if (_saving) return;
+    if (!validateForm(_formKey.currentState!)) return;
     setState(() => _saving = true);
     try {
       await ref.read(profileRepositoryProvider).setNewPassword(_password.text);
@@ -87,9 +90,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       onSubmitted: _submit,
                     ),
                     const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _saving ? null : _submit,
-                      child: const Text('Guardar contraseña'),
+                    SubmitButton(
+                      busy: _saving,
+                      onPressed: _submit,
+                      label: 'Guardar contraseña',
                     ),
                   ],
                 ),

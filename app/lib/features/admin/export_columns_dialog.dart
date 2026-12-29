@@ -168,9 +168,7 @@ class _ExportColumnsDialogState extends ConsumerState<ExportColumnsDialog> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: Text(
                       _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      style: TextStyle(color: AppColors.error),
                     ),
                   ),
               ],
@@ -192,14 +190,11 @@ class _ExportColumnsDialogState extends ConsumerState<ExportColumnsDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _saving || _default.isEmpty ? null : _save,
-          child: _saving
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Guardar'),
+        SubmitButton(
+          busy: _saving,
+          onPressed: _default.isEmpty ? null : _save,
+          label: 'Guardar',
+          spinner: true,
         ),
       ],
     );

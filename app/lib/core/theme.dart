@@ -31,6 +31,11 @@ class AppColors {
   static const mauve = Color(0xFFA5848D);
 
   static const surface = Color(0xFFFFFFFF);
+
+  /// Garnet for the errors of the fields: the mauve's hue, deep enough to be
+  /// read on every background (5.2:1 on [sage], 7:1 on [sageLight]). The red
+  /// Material derives from the palette stays at 3.7:1 on [sage].
+  static const error = Color(0xFF8C1D2F);
 }
 
 class AppTheme {
@@ -79,6 +84,10 @@ class AppTheme {
       headlineSmall: heading(bodyText.headlineSmall),
       titleLarge: bodyText.titleLarge?.copyWith(fontWeight: FontWeight.w700),
     );
+
+    bool isInvalid(Set<WidgetState> states) =>
+        states.contains(WidgetState.error) &&
+        !states.contains(WidgetState.disabled);
 
     return ThemeData(
       useMaterial3: true,
@@ -132,6 +141,31 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
           borderSide: const BorderSide(color: AppColors.forest, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.error, width: 2),
+        ),
+        // Also colours the floating label and the cursor.
+        errorStyle: const TextStyle(color: AppColors.error),
+        // In practice, no limit: without a number it's cut at one line.
+        errorMaxLines: 50,
+        // Any other state keeps Material's own colour.
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => isInvalid(states)
+              ? const TextStyle(color: AppColors.error)
+              : const TextStyle(),
+        ),
+        suffixIconColor: WidgetStateColor.resolveWith(
+          (states) => isInvalid(states)
+              ? AppColors.error
+              : states.contains(WidgetState.disabled)
+              ? colorScheme.onSurface.withValues(alpha: 0.38)
+              : colorScheme.onSurfaceVariant,
         ),
       ),
       chipTheme: ChipThemeData(
