@@ -6,7 +6,7 @@ import { beforeEach, mock, test } from 'node:test';
 
 import worker from '../../worker/index';
 import { handle } from '../handler';
-import { CONSENT_TEXT, runDailyJob, SIGNUP_CONSENT_TEXT, validSignature } from './marketing';
+import { CONSENT_TEXT, QUESTION_CONSENT_TEXT, runDailyJob, validSignature } from './marketing';
 
 // The real API against fake Supabase and Resend servers (fetch is replaced:
 // nothing leaves this process).
@@ -354,17 +354,43 @@ function cartAnd(next: typeof intercept): typeof intercept {
 
 const order = { delivery_method: 'pickup', shipping_name: 'Ana', contact_email: 'otra@example.com' };
 
-test('checkout: ticking the box accepts for the account email, not the contact email', async () => {
+test('checkout: answering yes accepts for the account email, not the contact email', async () => {
   fillCart();
-  const { status, body } = await api('POST', '/api/checkout', { ...order, marketing_opt_in: true });
+  const { status, body } = await api('POST', '/api/checkout', { ...order, marketing_opt_in: true, marketing_prompt: 'question' });
   assert.equal(status, 201, JSON.stringify(body));
   assert.deepEqual(events().map((event) => [event.email, event.source]), [[EMAIL, 'checkout']]);
-  assert.equal(events()[0].consent_text, CONSENT_TEXT);
+  assert.equal(events()[0].consent_text, QUESTION_CONSENT_TEXT);
   assert.equal(profile().marketing_opt_in, true);
 });
 
-test('checkout: leaving the box unticked never withdraws', async () => {
+test('checkout: the checkbox of older app versions, which send no prompt, stores its own text', async () => {
+  for (const prompt of [{}, { marketing_prompt: 'checkbox' }]) {
+    fillCart();
+    tables.marketing_consent_events = [];
+    Object.assign(profile(), { marketing_opt_in: false, marketing_opt_in_at: null });
+    assert.equal((await api('POST', '/api/checkout', { ...order, marketing_opt_in: true, ...prompt })).status, 201);
+    assert.deepEqual(events().map((event) => [event.source, event.consent_text]), [['checkout', CONSENT_TEXT]]);
+  }
+});
+
+test('checkout: an unknown prompt is rejected before placing the order', async () => {
+  let placed = false;
+  const answers = cartAnd(() => {});
+  intercept = (call) => {
+    if (call.method === 'POST' && call.path.endsWith('/orders')) placed = true;
+    return answers(call);
+  };
+  const { status, body } = await api('POST', '/api/checkout', { ...order, marketing_opt_in: true, marketing_prompt: 'banner' });
+  assert.equal(status, 400);
+  assert.match(JSON.stringify(body), /marketing_prompt/);
+  assert.equal(placed, false);
+  assert.equal(events().length, 0);
+});
+
+test('checkout: without a yes, nothing is recorded or withdrawn', async () => {
   fillCart();
+  assert.equal((await api('POST', '/api/checkout', { ...order, marketing_prompt: 'question' })).status, 201);
+  assert.equal(events().length, 0);
   optedIn();
   assert.equal((await api('POST', '/api/checkout', { ...order, marketing_opt_in: false })).status, 201);
   assert.equal((await api('POST', '/api/checkout', order)).status, 201);
@@ -554,6 +580,6 @@ test('the stored consent text is the one next to the app\'s checkbox', () => {
   assert.equal(appText('marketingConsentText'), CONSENT_TEXT);
 });
 
-test('the stored sign up consent text is the app\'s question and its "yes" answer', () => {
-  assert.equal(`${appText('marketingQuestionText')} ${appText('marketingYesText')}`, SIGNUP_CONSENT_TEXT);
+test('the stored question consent text is the app\'s question and its "yes" answer', () => {
+  assert.equal(`${appText('marketingQuestionText')} ${appText('marketingYesText')}`, QUESTION_CONSENT_TEXT);
 });

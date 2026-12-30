@@ -121,7 +121,7 @@ export const router = new Router()
     await Promise.all([
       push.notifyAdminsOfOrder(order),
       orderEmails.sendNewOrderEmails(order),
-      input.marketing_opt_in ? marketing.grantFromCheckout(user) : null,
+      input.marketing_opt_in ? marketing.grantFromCheckout(user, input.marketing_prompt) : null,
     ]);
     return new Reply({ order }, 201);
   })

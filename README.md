@@ -203,7 +203,7 @@ coupons ─1:N─ orders (coupon_id, coupon_code, discount_cents)
 | Status change: the customer gets an email for in preparation, ready, shipped, delivered and cancelled (not for going back to received), and another when the order is marked paid | `orders.ts`, `orderEmails.ts` |
 | Admin summary (*Resumen*): orders received / in preparation / ready / shipped, unpaid orders and their total, and for the chosen period (this month, last 3 months, this year, all) the amount billed (paid, not cancelled orders), average order, delivered / cancelled, shipping vs pickup, a table per month (Spain's time zone, each month downloadable as a CSV file: a browser download on the web, the share sheet on Android; *Columnas del Excel* picks which columns the file has and in what order, saved for the shop in `shop_settings.order_export_columns`) and the 5 best sellers. The order list is split into *En curso*, *Históricos* and *Sin pagar* (`?vista=`, `?estado=`) | `orderSummary.ts`, app `admin_summary_screen.dart` |
 | Profile: name, phone and birth date editable (phone validated); email fixed | `profiles.ts` |
-| Promotional emails: only to customers who accept them, for the account's email. Sign up asks a Yes/No question that must be answered (nothing is selected beforehand); checkout and *Mi perfil* have a checkbox (never ticked beforehand). Leaving it unticked at checkout changes nothing. Each yes or no is saved with its date, origin and accepted text, and copied to Resend. Resend's webhook can only withdraw consent. The history is kept for 3 years after the account is deleted, then purged. See [Promotional emails](#promotional-emails) | `marketing.ts`, app `marketing_consent.dart` |
+| Promotional emails: only to customers who accept them, for the account's email. Sign up and checkout ask a Yes/No question that must be answered (nothing is selected beforehand); checkout only asks customers who haven't accepted yet, and a "no" there changes nothing. *Mi perfil* has a checkbox (never ticked beforehand). Each yes or no is saved with its date, origin and accepted text, and copied to Resend. Resend's webhook can only withdraw consent. The history is kept for 3 years after the account is deleted, then purged. See [Promotional emails](#promotional-emails) | `marketing.ts`, app `marketing_consent.dart` |
 | Password change: needs the current password, except within an hour of opening a recovery link. Supabase then ends every session of the user, so the API returns a new one for this device. Deleting the account also asks for the password | `sessions.ts`, `profiles.ts` |
 
 ## Setup
@@ -583,17 +583,22 @@ in the footer: `{{{RESEND_UNSUBSCRIBE_URL}}}`.
 
 How it works:
 
-- **Accepting**: only in the shop. Sign up asks a Yes/No question, with nothing selected
-  beforehand and an answer required; a "yes" is recorded once the email is confirmed.
-  Checkout and *Mi perfil* have a checkbox.
+- **Accepting**: only in the shop. Sign up and checkout ask a Yes/No question, with
+  nothing selected beforehand and an answer required. At sign up, a "yes" is recorded
+  once the email is confirmed. Checkout asks under the email, only to customers who
+  haven't accepted yet; if the profile fails or takes over 2 seconds to load, it doesn't
+  ask. *Mi perfil* has a checkbox.
+- **The address** is always the account's. If the order has another email, checkout says
+  so under the question.
 - **Withdrawing**: in *Mi perfil*, with the link in the email or by marking an email as
   spam (order emails included). Order emails are still sent.
 - **The accepted text** is stored as proof. It is in `marketing.ts` and in the app
   ([`marketing_consent.dart`](app/lib/widgets/marketing_consent.dart)): change both
   together, `npm test` fails if they differ.
-  - Sign up: `SIGNUP_CONSENT_TEXT`, which is `marketingQuestionText`, a space and
-    `marketingYesText`.
-  - Checkout and *Mi perfil*: `CONSENT_TEXT`, the same as `marketingConsentText`.
+  - Sign up and checkout: `QUESTION_CONSENT_TEXT`, which is `marketingQuestionText`, a
+    space and `marketingYesText`.
+  - *Mi perfil*: `CONSENT_TEXT`, the same as `marketingConsentText`. Also checkout in
+    older versions of the app, which had a checkbox and don't send `marketing_prompt`.
 - **Deleting the account** removes the contact from Resend. The history of consents is
   kept for 3 years as proof, as the privacy policy says.
 - **Daily job**, at 04:17 UTC (`triggers` in `wrangler.jsonc`): retries what couldn't be
@@ -754,7 +759,7 @@ needs the admin role.
 | GET | `/api/cart` | Cart with nested products and totals. |
 | POST | `/api/cart/items` | Add `{variant_id, quantity, customization, choices}`. `choices` is the value picked in each choice list, by list name. |
 | PATCH / DELETE | `/api/cart/items/:id` | Set `{quantity}` (0 removes) / remove. |
-| POST | `/api/checkout` | Place an order from the cart; `coupon_code` is optional, and so is `marketing_opt_in` (`true` accepts promotional emails; `false` changes nothing). |
+| POST | `/api/checkout` | Place an order from the cart; `coupon_code` is optional, and so is `marketing_opt_in` (`true` accepts promotional emails; `false` changes nothing). `marketing_prompt` (`question` or `checkbox`, the default) says how the app asked, to store the accepted text. |
 | POST | `/api/checkout/coupon` | `{code}` → `{code, description, discount_type, amount_cents, percent}` if the customer can use it today, or 409 with a `code` saying why not (`coupon_not_found`, `coupon_inactive`, `coupon_not_started`, `coupon_expired`, `coupon_already_used`). |
 | GET | `/api/orders`, `/api/orders/:id` | Own orders (admins can open any order). |
 | POST | `/api/orders/:id/cancel` | Cancel an order that is still received and not paid (admins: any order). |

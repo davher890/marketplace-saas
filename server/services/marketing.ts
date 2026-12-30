@@ -29,13 +29,17 @@ import { check, now, supabaseAdmin, unwrap } from '../supabase';
 // What the customer accepts, exactly as the app shows it: stored with each
 // consent as proof. Change it here and in the app together.
 
-/** The checkbox at checkout and in "Mi perfil". */
+/** The checkbox in "Mi perfil", and at checkout in older versions of the app. */
 export const CONSENT_TEXT =
   'Quiero recibir novedades y ofertas de Doña Galleta por email. Puedo darme de baja cuando quiera.';
 
-/** Sign up asks a Yes/No question instead: the question, a space and the "yes" answer. */
-export const SIGNUP_CONSENT_TEXT =
+/** Sign up and checkout ask a Yes/No question instead: the question, a space and the "yes" answer. */
+export const QUESTION_CONSENT_TEXT =
   '¿Quieres recibir novedades y ofertas de Doña Galleta por email? Puedes darte de baja cuando quieras. Sí, quiero';
+
+/** How checkout asked: it decides which of the two texts is stored. */
+export const MARKETING_PROMPTS = ['question', 'checkbox'] as const;
+export type MarketingPrompt = (typeof MARKETING_PROMPTS)[number];
 
 type GrantSource = 'signup' | 'checkout' | 'profile';
 type WithdrawalSource = 'profile' | 'resend_unsubscribe' | 'resend_complaint';
@@ -88,10 +92,11 @@ async function insertWithdrawal(userId: string, email: string, source: Withdrawa
 }
 
 /**
- * Records the consent (first the proof, then the state) and tells Resend. Does
- * nothing if the customer had already accepted. Throws if it can't be saved.
+ * Records the consent (first the proof, with the text that [prompt] showed,
+ * then the state) and tells Resend. Does nothing if the customer had already
+ * accepted. Throws if it can't be saved.
  */
-async function grant(customer: Customer, source: GrantSource): Promise<void> {
+async function grant(customer: Customer, source: GrantSource, prompt: MarketingPrompt): Promise<void> {
   const db = supabaseAdmin();
   let state = await readState(customer.id);
   if (!state) {
@@ -110,7 +115,7 @@ async function grant(customer: Customer, source: GrantSource): Promise<void> {
   if (!email) throw badRequest('This account has no email');
   // The same time in both tables: withdraw() compares them.
   const at = now();
-  const consentText = source === 'signup' ? SIGNUP_CONSENT_TEXT : CONSENT_TEXT;
+  const consentText = prompt === 'question' ? QUESTION_CONSENT_TEXT : CONSENT_TEXT;
   const event = unwrap(
     await db
       .from('marketing_consent_events')
@@ -175,7 +180,7 @@ async function withdraw(userId: string, email: string, source: WithdrawalSource,
 
 /** The switch in "Mi perfil". Throws if it can't be saved; Resend may catch up later. */
 export async function setConsentFromProfile(user: AuthUser, granted: boolean): Promise<void> {
-  if (granted) return grant(user, 'profile');
+  if (granted) return grant(user, 'profile', 'checkbox');
   if (user.marketingOptIn) {
     // Accepted at sign up but maybe not recorded yet: a "no" now must stop that.
     const { error } = await supabaseAdmin()
@@ -189,10 +194,10 @@ export async function setConsentFromProfile(user: AuthUser, granted: boolean): P
   if (latest) await withdraw(user.id, latest.email, 'profile');
 }
 
-/** The box ticked at checkout, for the account's email. Never throws: the order is already placed. */
-export async function grantFromCheckout(user: AuthUser): Promise<void> {
+/** The "yes" given at checkout, for the account's email. Never throws: the order is already placed. */
+export async function grantFromCheckout(user: AuthUser, prompt: MarketingPrompt): Promise<void> {
   try {
-    await grant(user, 'checkout');
+    await grant(user, 'checkout', prompt);
   } catch (error) {
     console.error(`Could not save the marketing consent of user ${user.id} at checkout`, error);
   }
@@ -201,7 +206,7 @@ export async function grantFromCheckout(user: AuthUser): Promise<void> {
 /** The "yes" given at sign up, once the account is confirmed. Never throws: the next GET /api/me tries again. */
 export async function grantFromSignup(user: AuthUser): Promise<void> {
   try {
-    await grant(user, 'signup');
+    await grant(user, 'signup', 'question');
   } catch (error) {
     console.error(`Could not save the marketing consent of user ${user.id} from sign up`, error);
   }
