@@ -66,7 +66,7 @@ test('privacy page: the policy text, anchors and date are kept', () => {
   assert.match(page, /<h2 id="cookies">Cookies<\/h2>/);
   assert.match(page, /<h2 id="eliminar-cuenta">Cómo eliminar tu cuenta<\/h2>/);
   assert.match(page, /<a href="#cookies">Cookies<\/a>/);
-  assert.match(page, /Última actualización: <time datetime="2026-12-29">29 de diciembre de 2026<\/time>/);
+  assert.match(page, /Última actualización: <time datetime="2026-12-30">30 de diciembre de 2026<\/time>/);
   const headings = [...page.split('<footer')[0].matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(headings, [
     'Quién es el responsable',
@@ -143,7 +143,7 @@ test('privacy page: indexable, with share-card metadata and WebPage JSON-LD', ()
 test('privacy page: in the sitemap (with its update date) and llms.txt, not blocked by robots.txt', () => {
   assert.match(
     sitemapXml(SITE, [], []),
-    /<url><loc>https:\/\/www\.example\.es\/privacidad<\/loc><lastmod>2026-12-29<\/lastmod><\/url>/,
+    /<url><loc>https:\/\/www\.example\.es\/privacidad<\/loc><lastmod>2026-12-30<\/lastmod><\/url>/,
   );
   assert.match(llmsTxt(SITE, []), /- \[Política de privacidad\]\(https:\/\/www\.example\.es\/privacidad\)\n/);
   assert.doesNotMatch(robotsTxt(SITE, true), /privacidad/);
@@ -189,8 +189,8 @@ test('privacy page: birth date, promotional emails, their proof and how to withd
   const page = privacyPage(SITE, SETTINGS).replace(/\s+/g, ' ');
   assert.match(page, /Nombre, teléfono y fecha de nacimiento \(opcional\)/);
   assert.match(page, /<strong>Enviarte novedades y ofertas por email<\/strong>\. Base legal: tu consentimiento/);
-  // Both ways of accepting: the question at sign up and the checkbox elsewhere.
-  assert.match(page, /al responder «Sí, quiero» cuando creas tu cuenta \(no hay ninguna respuesta elegida de antemano\) o al marcar la casilla al hacer un pedido o en <em>Mi perfil<\/em> \(nunca viene marcada\)/);
+  // Both ways of accepting: the question at sign up and checkout, and the checkbox in "Mi perfil".
+  assert.match(page, /al responder «Sí, quiero» cuando creas tu cuenta o haces un pedido \(no hay ninguna respuesta elegida de antemano\) o al marcar la casilla en <em>Mi perfil<\/em> \(nunca viene marcada\)/);
   assert.match(page, /por email, si respondiste «Sí, quiero» o marcaste la casilla, o por notificación/);
   assert.match(page, /tres años después de eliminarla/);
   assert.match(page, /<strong>Resend<\/strong>: envío de los emails de tus pedidos y, si lo aceptas, de los de novedades y ofertas/);

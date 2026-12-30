@@ -33,8 +33,8 @@ class CheckoutRequest {
   /// Discount code; the API checks it again and works out the discount.
   final String? couponCode;
 
-  /// Accepts the shop's promotional emails. Only sent when true: an order
-  /// never withdraws them.
+  /// Accepts the shop's promotional emails, answering "Sí" to the marketing
+  /// question. Only sent when true: an order never withdraws them.
   final bool marketingOptIn;
 
   Map<String, dynamic> toJson() => {
@@ -46,7 +46,11 @@ class CheckoutRequest {
     'contact_email': contactEmail,
     'customer_notes': customerNotes,
     if (couponCode != null) 'coupon_code': couponCode,
-    if (marketingOptIn) 'marketing_opt_in': true,
+    if (marketingOptIn) ...{
+      'marketing_opt_in': true,
+      // Which text was accepted: the API keeps it as proof.
+      'marketing_prompt': 'question',
+    },
   };
 }
 

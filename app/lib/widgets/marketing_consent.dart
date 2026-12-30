@@ -34,8 +34,6 @@ class MarketingConsentField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.busy = false,
-    this.note,
-    this.detail,
   });
 
   final bool value;
@@ -45,17 +43,9 @@ class MarketingConsentField extends StatelessWidget {
   /// the keyboard focus.
   final bool busy;
 
-  /// Shown above the checkbox, e.g. that it's optional.
-  final String? note;
-
-  /// Shown under the text and read as part of the checkbox.
-  final Widget? detail;
-
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final note = this.note;
-    final text = textTheme.bodyMedium!;
+    final text = Theme.of(context).textTheme.bodyMedium!;
     // The checkbox stays level with the first line, however large the text.
     const textTop = 14.0;
     final firstLine =
@@ -66,17 +56,6 @@ class MarketingConsentField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (note != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Text(
-                note,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.chocolate,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
           MergeSemantics(
             child: Semantics(
               checked: value,
@@ -108,13 +87,7 @@ class MarketingConsentField extends StatelessWidget {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(0, textTop, 12, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(marketingConsentText, style: text),
-                              ?detail,
-                            ],
-                          ),
+                          child: Text(marketingConsentText, style: text),
                         ),
                       ),
                     ],
@@ -135,8 +108,8 @@ class MarketingConsentField extends StatelessWidget {
 }
 
 /// Asks whether to send the shop's promotional emails, for forms where an
-/// answer is required (sign up). Inside a [Form] it validates like any other
-/// field: "Sí" and "No" are both fine, no answer isn't.
+/// answer is required (sign up, checkout). Inside a [Form] it validates like
+/// any other field: "Sí" and "No" are both fine, no answer isn't.
 ///
 /// It always starts unanswered, and both answers look the same: nothing may
 /// push towards either.
@@ -145,12 +118,19 @@ class MarketingQuestionField extends StatefulWidget {
     super.key,
     required this.onChanged,
     this.busy = false,
+    this.detail,
   });
 
   final ValueChanged<bool> onChanged;
 
   /// While sending the form: dimmed, and the answer can't change.
   final bool busy;
+
+  /// Read as part of the question, e.g. which address gets the emails. Shown
+  /// under the answers: it may appear as one is tapped, and pushing them down
+  /// would put the other one under the finger. Not part of the text the API
+  /// keeps.
+  final String? detail;
 
   @override
   State<MarketingQuestionField> createState() => _MarketingQuestionFieldState();
@@ -173,6 +153,7 @@ class _MarketingQuestionFieldState extends State<MarketingQuestionField> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final detail = widget.detail;
     return FormField<bool>(
       validator: (answer) =>
           answer == null ? 'Elige Sí o No para continuar' : null,
@@ -192,7 +173,9 @@ class _MarketingQuestionFieldState extends State<MarketingQuestionField> {
               child: Focus(
                 focusNode: _group,
                 child: Semantics(
-                  label: marketingQuestionText,
+                  label: detail == null
+                      ? marketingQuestionText
+                      : '$marketingQuestionText $detail',
                   isRequired: true,
                   validationResult: field.hasError
                       ? SemanticsValidationResult.invalid
@@ -226,6 +209,14 @@ class _MarketingQuestionFieldState extends State<MarketingQuestionField> {
                           duration: _motion(context, 150),
                           child: _Answers(enabled: !widget.busy),
                         ),
+                        if (detail != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+                            // Read with the question, before the answers.
+                            child: ExcludeSemantics(
+                              child: Text(detail, style: textTheme.bodySmall),
+                            ),
+                          ),
                         if (field.errorText case final error?)
                           Semantics(
                             container: true,

@@ -15,6 +15,7 @@ import 'package:dona_galleta/repositories/catalog_repository.dart';
 import 'package:dona_galleta/repositories/profile_repository.dart';
 import 'package:dona_galleta/widgets/form_validation.dart';
 import 'package:dona_galleta/widgets/marketing_consent.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -72,6 +73,11 @@ const _order = {
 
 const _unanswered = 'Elige Sí o No para continuar';
 
+/// Which address gets the emails, when the order has another one.
+const _notice =
+    'Si eliges Sí, las recibirás en ana@example.com, el email de tu cuenta, '
+    'no en el de este pedido.';
+
 http.Response _json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
   status,
@@ -94,6 +100,10 @@ void main() {
       requests.where((r) => r.method == method && r.url.path == path);
   Map<String, dynamic> body(http.Request request) =>
       jsonDecode(request.body) as Map<String, dynamic>;
+
+  final question = find.byType(MarketingQuestionField);
+  bool? answer(WidgetTester tester) =>
+      tester.widget<RadioGroup<bool>>(find.byType(RadioGroup<bool>)).groupValue;
 
   final box = find.byType(MarketingConsentField);
   bool ticked(WidgetTester tester) =>
@@ -204,7 +214,6 @@ void main() {
             body: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: MarketingConsentField(
-                note: 'Opcional',
                 value: false,
                 busy: busy,
                 onChanged: changes.add,
@@ -343,6 +352,7 @@ void main() {
       double above = 0,
       bool busy = false,
       bool reduceMotion = false,
+      String? detail,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -366,7 +376,11 @@ void main() {
                 child: Column(
                   children: [
                     SizedBox(height: above),
-                    MarketingQuestionField(busy: busy, onChanged: changes.add),
+                    MarketingQuestionField(
+                      busy: busy,
+                      detail: detail,
+                      onChanged: changes.add,
+                    ),
                     const SizedBox(height: 2000),
                   ],
                 ),
@@ -451,6 +465,22 @@ void main() {
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('its detail is read once, as part of the question', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpQuestion(tester, detail: _notice);
+      expect(find.text(_notice), findsOneWidget);
+      final group = find.bySemanticsLabel(RegExp(RegExp.escape(_notice)));
+      expect(group, findsOneWidget);
+      expect(
+        tester.getSemantics(group),
+        isSemantics(label: '$marketingQuestionText $_notice'),
+      );
+      expect(tester.getSemantics(group).role, SemanticsRole.radioGroup);
       semantics.dispose();
     });
 
@@ -543,12 +573,14 @@ void main() {
           tester,
           size: const Size(320, 2000),
           textScale: scale,
+          detail: _notice,
         );
         form.currentState!.validate();
         await tester.pump();
         expect(tester.takeException(), isNull);
         for (final text in [
           marketingQuestionText,
+          _notice,
           marketingYesText,
           'No, gracias',
           _unanswered,
@@ -658,10 +690,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final question = find.byType(MarketingQuestionField);
-    bool? answer(WidgetTester tester) => tester
-        .widget<RadioGroup<bool>>(find.byType(RadioGroup<bool>))
-        .groupValue;
     Object? sentOptIn() =>
         body(sent('POST', '/api/auth/signup').single)['marketing_opt_in'];
 
@@ -819,101 +847,169 @@ void main() {
   });
 
   group('checkout', () {
-    Future<void> placeOrder(WidgetTester tester) async {
+    /// Everything but the answer.
+    Future<void> fill(WidgetTester tester) async {
       await tester.tap(find.text('Recogida en tienda').first);
       await tester.pumpAndSettle();
       await tester.enterText(field('Nombre y apellidos *'), 'Ana');
-      await tester.tap(find.text('Realizar pedido'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('is not ticked, and the order goes through without it', (
+    Future<void> choose(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(WidgetTester tester) =>
+        choose(tester, 'Realizar pedido');
+
+    Future<void> pumpCheckout(
+      WidgetTester tester, {
+      Map<String, dynamic>? me,
+      FutureOr<http.Response> Function()? order,
+    }) => pumpScreen(
+      tester,
+      const CheckoutScreen(),
+      (r) => r.url.path == '/api/me'
+          ? _json(me ?? _me(optIn: false))
+          : order?.call() ?? _json({'order': _order}, 201),
+    );
+
+    Map<String, dynamic> lastOrder() =>
+        body(sent('POST', '/api/checkout').last);
+    final noAcceptance = allOf(
+      isNot(contains('marketing_opt_in')),
+      isNot(contains('marketing_prompt')),
+    );
+
+    testWidgets('asks right under the email, with nothing chosen', (
       tester,
     ) async {
-      await pumpScreen(
-        tester,
-        const CheckoutScreen(),
-        (r) => r.url.path == '/api/me'
-            ? _json(_me(optIn: false))
-            : _json({'order': _order}, 201),
-      );
-      expect(ticked(tester), isFalse);
-      expect(find.textContaining('el email de tu cuenta'), findsNothing);
+      await pumpCheckout(tester);
+      expect(question, findsOneWidget);
+      expect(box, findsNothing);
+      expect(find.textContaining('Opcional'), findsNothing);
+      expect(answer(tester), isNull);
+      expect(find.text(_unanswered), findsNothing);
+      expect(find.text(_notice), findsNothing);
 
-      await placeOrder(tester);
-      expect(find.text('Pedido false'), findsOneWidget);
+      final top = tester.getTopLeft(question).dy;
+      final email = tester.getBottomLeft(field('Email *')).dy;
+      expect(top - email, inInclusiveRange(0, 16));
       expect(
-        body(sent('POST', '/api/checkout').single),
-        isNot(contains('marketing_opt_in')),
+        tester.getTopLeft(field('Teléfono')).dy,
+        greaterThan(tester.getBottomLeft(question).dy),
       );
+    });
+
+    testWidgets('needs an answer to place the order', (tester) async {
+      await pumpCheckout(tester);
+      await fill(tester);
+      await submit(tester);
+      expect(find.text(_unanswered), findsOneWidget);
+      expect(
+        FocusManager.instance.primaryFocus!.debugLabel,
+        'marketing question',
+      );
+      expect(sent('POST', '/api/checkout'), isEmpty);
+
+      await choose(tester, 'No, gracias');
+      expect(find.text(_unanswered), findsNothing);
+      await submit(tester);
+      expect(sent('POST', '/api/checkout'), hasLength(1));
+    });
+
+    testWidgets('"No" orders without the acceptance', (tester) async {
+      await pumpCheckout(tester);
+      await fill(tester);
+      // The last answer is the one that counts.
+      await choose(tester, marketingYesText);
+      await choose(tester, 'No, gracias');
+      await submit(tester);
+      expect(find.text('Pedido false'), findsOneWidget);
+      expect(lastOrder(), noAcceptance);
       expect(sent('GET', '/api/me'), hasLength(1));
     });
 
-    testWidgets('sends the acceptance and reloads the profile', (tester) async {
+    testWidgets('"Sí" sends the acceptance and reloads the profile', (
+      tester,
+    ) async {
       var optedIn = false;
       await pumpScreen(tester, const CheckoutScreen(), (request) {
         if (request.url.path == '/api/me') return _json(_me(optIn: optedIn));
         optedIn = body(request)['marketing_opt_in'] == true;
         return _json({'order': _order}, 201);
       });
-      await tester.tap(find.text(marketingConsentText));
-      await tester.pumpAndSettle();
-
-      await placeOrder(tester);
-      expect(
-        body(sent('POST', '/api/checkout').single)['marketing_opt_in'],
-        isTrue,
-      );
+      await fill(tester);
+      await choose(tester, marketingYesText);
+      await submit(tester);
+      expect(lastOrder()['marketing_opt_in'], isTrue);
+      expect(lastOrder()['marketing_prompt'], 'question');
       expect(find.text('Pedido true'), findsOneWidget);
     });
 
-    testWidgets('cannot change while the order is being sent', (tester) async {
-      final answer = Completer<http.Response>();
-      await pumpScreen(
-        tester,
-        const CheckoutScreen(),
-        (r) =>
-            r.url.path == '/api/me' ? _json(_me(optIn: false)) : answer.future,
-      );
-      await tester.tap(find.text('Recogida en tienda').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(field('Nombre y apellidos *'), 'Ana');
+    testWidgets('keeps the answer when the delivery method changes', (
+      tester,
+    ) async {
+      await pumpCheckout(tester);
+      await choose(tester, marketingYesText);
+      await choose(tester, 'Recogida en tienda');
+      expect(answer(tester), isTrue);
+      await choose(tester, 'Envío a domicilio');
+      expect(answer(tester), isTrue);
+    });
+
+    testWidgets('the answer is locked while sending and can change after a '
+        'failed order', (tester) async {
+      final pending = Completer<http.Response>();
+      await pumpCheckout(tester, order: () => pending.future);
+      await fill(tester);
+      await choose(tester, marketingYesText);
       await tester.tap(find.text('Realizar pedido'));
       await tester.pump();
-      await tester.tap(find.text(marketingConsentText));
+      await tester.tap(find.text('No, gracias'));
       await tester.pump();
-      expect(ticked(tester), isFalse);
+      expect(answer(tester), isTrue);
 
-      answer.complete(_json({'error': 'Sin stock'}, 409));
+      pending.complete(_json({'error': 'Sin stock'}, 409));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(marketingConsentText));
-      await tester.pumpAndSettle();
-      expect(ticked(tester), isTrue);
+      expect(answer(tester), isTrue);
+      expect(lastOrder()['marketing_opt_in'], isTrue);
+
+      await choose(tester, 'No, gracias');
+      expect(answer(tester), isFalse);
+      await submit(tester);
+      expect(sent('POST', '/api/checkout'), hasLength(2));
+      expect(lastOrder(), noAcceptance);
     });
 
-    testWidgets('is offered when the API does not say', (tester) async {
-      await pumpScreen(tester, const CheckoutScreen(), (_) => _json(_me()));
-      expect(ticked(tester), isFalse);
+    testWidgets('is asked when the API does not say', (tester) async {
+      await pumpCheckout(tester, me: _me());
+      expect(question, findsOneWidget);
     });
 
-    testWidgets('is not shown to who already accepted', (tester) async {
+    testWidgets('is not asked to who already accepted', (tester) async {
+      await pumpCheckout(tester, me: _me(optIn: true));
+      expect(question, findsNothing);
+      await fill(tester);
+      await submit(tester);
+      expect(lastOrder(), noAcceptance);
+    });
+
+    testWidgets('a failed profile neither asks nor holds the order', (
+      tester,
+    ) async {
       await pumpScreen(
         tester,
         const CheckoutScreen(),
-        (_) => _json(_me(optIn: true)),
+        (r) => r.url.path == '/api/me'
+            ? _json({'error': 'down'}, 500)
+            : _json({'order': _order}, 201),
       );
-      expect(find.text('Realizar pedido'), findsOneWidget);
-      expect(box, findsNothing);
-    });
-
-    testWidgets('is not shown when the profile fails', (tester) async {
-      await pumpScreen(
-        tester,
-        const CheckoutScreen(),
-        (_) => _json({'error': 'down'}, 500),
-      );
-      expect(find.text('Realizar pedido'), findsOneWidget);
-      expect(box, findsNothing);
+      expect(question, findsNothing);
+      await fill(tester);
+      await submit(tester);
+      expect(lastOrder(), noAcceptance);
     });
 
     testWidgets('a slow profile neither holds the order nor pops in later', (
@@ -923,7 +1019,8 @@ void main() {
       await pumpScreen(
         tester,
         const CheckoutScreen(),
-        (_) => me.future,
+        (r) =>
+            r.url.path == '/api/me' ? me.future : _json({'order': _order}, 201),
         settle: false,
       );
       await tester.pump(const Duration(seconds: 1));
@@ -935,29 +1032,113 @@ void main() {
 
       me.complete(_json(_me(optIn: false)));
       await tester.pumpAndSettle();
-      expect(box, findsNothing);
+      expect(question, findsNothing);
       expect(tester.getTopLeft(find.text('Realizar pedido')), before);
+
+      await fill(tester);
+      await submit(tester);
+      expect(lastOrder(), noAcceptance);
     });
 
-    testWidgets('says which address it is for when the order has another', (
-      tester,
-    ) async {
-      await pumpScreen(
-        tester,
-        const CheckoutScreen(),
-        (_) => _json(_me(optIn: false)),
-      );
-      final helper = find.text(
-        'Las recibirás en ana@example.com, el email de tu cuenta, no en el '
-        'de este pedido.',
-      );
-      await tester.enterText(field('Email *'), 'trabajo@example.com');
-      await tester.pumpAndSettle();
-      expect(helper, findsOneWidget);
+    group('the notice of the account address', () {
+      Future<void> type(WidgetTester tester, String email) async {
+        await tester.enterText(field('Email *'), email);
+        await tester.pumpAndSettle();
+      }
 
-      await tester.enterText(field('Email *'), ' Ana@Example.com ');
-      await tester.pumpAndSettle();
-      expect(helper, findsNothing);
+      Future<void> leave(WidgetTester tester) async {
+        await tester.showKeyboard(field('Teléfono'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('waits for the customer to leave the email', (tester) async {
+        await pumpCheckout(tester);
+        final phone = tester.getTopLeft(field('Teléfono'));
+        for (final email in ['', 't', 'trabajo@example.com']) {
+          await type(tester, email);
+          expect(find.text(_notice), findsNothing);
+          expect(tester.getTopLeft(field('Teléfono')), phone);
+        }
+        await leave(tester);
+        expect(find.text(_notice), findsOneWidget);
+
+        await type(tester, ' Ana@Example.com ');
+        expect(find.text(_notice), findsOneWidget);
+        await leave(tester);
+        expect(find.text(_notice), findsNothing);
+
+        // Without one there is nothing to compare.
+        await type(tester, '');
+        await leave(tester);
+        expect(find.text(_notice), findsNothing);
+      });
+
+      testWidgets('follows an autofill that never focuses the email', (
+        tester,
+      ) async {
+        await pumpCheckout(tester);
+        await tester.showKeyboard(field('Nombre y apellidos *'));
+        tester.widget<TextFormField>(field('Email *')).controller!.text =
+            'trabajo@example.com';
+        await tester.pumpAndSettle();
+        expect(find.text(_notice), findsOneWidget);
+      });
+
+      testWidgets('is there from the start when the profile has another', (
+        tester,
+      ) async {
+        await pumpCheckout(
+          tester,
+          me: _me(optIn: false, email: 'nueva@example.com'),
+        );
+        expect(
+          find.textContaining(
+            'Si eliges Sí, las recibirás en nueva@example.com',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      // A mouse, or any tap on the web, takes the focus away on the way down;
+      // a touch in the Android app doesn't.
+      for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+        testWidgets('shows on answering from the email with a ${kind.name}, '
+            'without missing the tap', (tester) async {
+          await pumpCheckout(tester);
+          await type(tester, 'trabajo@example.com');
+          final press = await tester.startGesture(
+            tester.getCenter(find.text(marketingYesText)),
+            kind: kind,
+          );
+          await tester.pump(const Duration(milliseconds: 80));
+          await press.up();
+          await tester.pumpAndSettle();
+          expect(answer(tester), isTrue);
+          expect(find.text(_notice), findsOneWidget);
+        });
+      }
+
+      testWidgets('does not move the answers, so a double tap on "No" is '
+          'never a "Sí"', (tester) async {
+        await pumpCheckout(tester);
+        // Narrow enough for one answer to go above the other.
+        tester.view.physicalSize = const Size(320, 2400);
+        await tester.pumpAndSettle();
+        await type(tester, 'trabajo@example.com');
+        final yes = tester.getRect(find.byType(RawRadio<bool>).first);
+        final no = tester.getRect(find.byType(RawRadio<bool>).last);
+        expect(no.top, greaterThanOrEqualTo(yes.bottom));
+
+        for (var tap = 0; tap < 2; tap++) {
+          await tester.tapAt(no.center);
+          await tester.pump(const Duration(milliseconds: 80));
+          expect(answer(tester), isFalse);
+        }
+        await tester.pumpAndSettle();
+        expect(find.text(_notice), findsOneWidget);
+        expect(tester.getRect(find.byType(RawRadio<bool>).first), yes);
+        expect(tester.getRect(find.byType(RawRadio<bool>).last), no);
+      });
     });
   });
 

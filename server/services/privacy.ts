@@ -25,7 +25,7 @@ export const PRIVACY_DESCRIPTION =
  * When the wording last changed (ISO date): the page's dateModified and its
  * sitemap lastmod. Keep in step with "Última actualización" on the page.
  */
-export const PRIVACY_UPDATED = '2026-12-29';
+export const PRIVACY_UPDATED = '2026-12-30';
 
 /** schema.org WebPage for the policy, tied to the shop's Store node. */
 export function privacyJsonLd(site: string): object {
@@ -283,7 +283,7 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
     <div class="page-title">
       <h1>Política de privacidad</h1>
       ${stitchSvg(140, 'title-stitch')}
-      <p class="updated">Última actualización: <time datetime="${PRIVACY_UPDATED}">29 de diciembre de 2026</time></p>
+      <p class="updated">Última actualización: <time datetime="${PRIVACY_UPDATED}">30 de diciembre de 2026</time></p>
     </div>
     <article class="policy">
     <p>Esta política explica qué datos personales recoge Doña Galleta en su tienda online y en su app
@@ -321,8 +321,8 @@ export function privacyPage(site: string, settings: PrivacySettings): string {
         su estado (pagado, en preparación, listo, enviado, entregado o cancelado). Base legal: la ejecución del
         contrato de compra.</li>
       <li><strong>Enviarte novedades y ofertas por email</strong>. Base legal: tu consentimiento, que das al
-        responder «Sí, quiero» cuando creas tu cuenta (no hay ninguna respuesta elegida de antemano) o al
-        marcar la casilla al hacer un pedido o en <em>Mi perfil</em> (nunca viene marcada), y puedes retirar
+        responder «Sí, quiero» cuando creas tu cuenta o haces un pedido (no hay ninguna respuesta elegida de
+        antemano) o al marcar la casilla en <em>Mi perfil</em> (nunca viene marcada), y puedes retirar
         cuando quieras desde el enlace que llevan todos esos emails o en <em>Mi perfil</em>. Si te das de
         baja, seguirás recibiendo los emails de tus pedidos.</li>
       <li><strong>Poder tener un detalle contigo por tu cumpleaños</strong>, si añades tu fecha de nacimiento. Base

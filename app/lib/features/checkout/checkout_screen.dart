@@ -36,6 +36,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   late final _email = TextEditingController(
     text: ref.read(currentUserProvider)?.email ?? '',
   );
+  final _emailFocus = FocusNode();
   final _phone = TextEditingController();
   final _line1 = TextEditingController();
   final _line2 = TextEditingController();
@@ -52,15 +53,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _applyingCoupon = false;
   String? _couponError;
 
-  /// Whether to offer the shop's promotional emails: only to customers who
+  /// Whether to ask about the shop's promotional emails: only to customers who
   /// haven't accepted them. Settled before the form shows and not changed
-  /// after, so the checkbox never pushes "Realizar pedido" away from a finger.
-  /// Null while the profile loads.
+  /// after, so the question never pushes the fields away from a finger. Null
+  /// while the profile loads.
   bool? _offerMarketing;
   String? _accountEmail;
-  bool _marketingOptIn = false;
 
-  /// An optional question can't hold up an order: past this time the form
+  /// The answer to the marketing question; null until there is one.
+  bool? _marketingOptIn;
+
+  /// The emails go to the account's address: whether to say so, because the
+  /// order has another one.
+  bool _otherContactEmail = false;
+
+  /// Loading the question can't hold up an order: past this time the form
   /// shows without it.
   static const _profileWait = Duration(seconds: 2);
   late final Timer _profileTimer;
@@ -72,15 +79,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } else if (!profile.isLoading) {
       _offerMarketing = profile.value?.marketingOptIn == false;
       _accountEmail = profile.value?.email;
+      _otherContactEmail = _hasOtherContactEmail;
     }
   }
 
-  /// The emails go to the account's address, whatever the order's is.
-  bool get _otherContactEmail {
+  bool get _hasOtherContactEmail {
     final contact = _email.text.trim().toLowerCase();
     return _accountEmail != null &&
         contact.isNotEmpty &&
         contact != _accountEmail!.trim().toLowerCase();
+  }
+
+  void _updateContactNotice() {
+    if (_otherContactEmail == _hasOtherContactEmail) return;
+    setState(() => _otherContactEmail = _hasOtherContactEmail);
+  }
+
+  /// Not while typing, or the notice would come and go under the field. The
+  /// browser may also fill the email in from another field, without focus.
+  void _onEmailChanged() {
+    if (!_emailFocus.hasFocus) _updateContactNotice();
   }
 
   bool get _pickup => _delivery == DeliveryMethod.pickup;
@@ -90,6 +108,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.initState();
     // Madrid postal codes have their own rate: refresh the summary.
     _postalCode.addListener(() => setState(() {}));
+    _email.addListener(_onEmailChanged);
+    _emailFocus.addListener(_onEmailChanged);
     _profileTimer = Timer(_profileWait, () {
       if (_offerMarketing == null) setState(() => _offerMarketing = false);
     });
@@ -98,6 +118,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _profileTimer.cancel();
+    _emailFocus.dispose();
     for (final c in [
       _name,
       _email,
@@ -159,6 +180,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     if (_submitting) return;
+    _updateContactNotice();
     if (!validateForm(_formKey.currentState!)) return;
     final cart = ref.read(cartProvider).value;
     final discount = cart == null
@@ -181,7 +203,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               // A coupon that gives nothing here isn't sent (the API would
               // refuse the order).
               couponCode: discount > 0 ? _coupon?.code : null,
-              marketingOptIn: _marketingOptIn,
+              marketingOptIn: _marketingOptIn == true,
               shippingAddress: _pickup
                   ? null
                   : ShippingAddress(
@@ -195,7 +217,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
       ref.invalidate(cartProvider);
       ref.invalidate(myOrdersProvider);
-      if (_marketingOptIn) ref.invalidate(profileProvider);
+      if (_marketingOptIn == true) ref.invalidate(profileProvider);
       if (mounted) context.go('/orders/${order.id}?placed=1');
     } catch (error) {
       if (mounted) showMessage(context, describeError(error));
@@ -216,6 +238,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       bool required = false,
       TextInputType? keyboard,
       List<String>? autofill,
+      FocusNode? focusNode,
       int maxLines = 1,
     }) => Padding(
       // Keeps each field's error and focus with it when the address appears or
@@ -224,6 +247,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: c,
+        focusNode: focusNode,
         decoration: InputDecoration(labelText: required ? '$label *' : label),
         validator: required ? _required : null,
         keyboardType: keyboard,
@@ -298,7 +322,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     required: true,
                     keyboard: TextInputType.emailAddress,
                     autofill: const [AutofillHints.email],
+                    focusNode: _emailFocus,
                   ),
+                  if (_offerMarketing!)
+                    Padding(
+                      // Keeps its answer, like the fields.
+                      key: const ValueKey('marketing'),
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: MarketingQuestionField(
+                        busy: _submitting,
+                        onChanged: (value) {
+                          setState(() => _marketingOptIn = value);
+                          // On a phone, a tap here leaves the focus in the
+                          // email.
+                          _updateContactNotice();
+                        },
+                        detail: _otherContactEmail
+                            ? 'Si eliges Sí, las recibirás en $_accountEmail, '
+                                  'el email de tu cuenta, no en el de este '
+                                  'pedido.'
+                            : null,
+                      ),
+                    ),
                   field(
                     _phone,
                     'Teléfono',
@@ -396,29 +441,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_offerMarketing!) ...[
-                    ListenableBuilder(
-                      listenable: _email,
-                      builder: (context, _) => MarketingConsentField(
-                        note: 'Opcional: no hace falta para hacer tu pedido.',
-                        value: _marketingOptIn,
-                        busy: _submitting,
-                        onChanged: (value) =>
-                            setState(() => _marketingOptIn = value),
-                        detail: _otherContactEmail
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  'Las recibirás en $_accountEmail, el email '
-                                  'de tu cuenta, no en el de este pedido.',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              )
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
                   SubmitButton(
                     busy: _submitting,
                     onPressed: _placeOrder,

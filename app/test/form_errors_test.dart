@@ -62,6 +62,7 @@ void main() {
     double textScale = 1,
     bool announces = false,
     bool reduceMotion = false,
+    bool optedIn = true,
     ThemeData? theme,
   }) async {
     tester.view.physicalSize = size;
@@ -80,7 +81,7 @@ void main() {
                   'id': 'u1',
                   'email': 'ana@example.com',
                   'full_name': 'Ana',
-                  'marketing_opt_in': true,
+                  'marketing_opt_in': optedIn,
                 }),
                 200,
               );
@@ -406,6 +407,36 @@ void main() {
       await tester.enterText(field('Email *'), '');
       await press(tester, filled('Realizar pedido'));
       expectAt(tester, 'Email *', 'Obligatorio');
+    });
+
+    testWidgets('checkout, with the marketing question in its place', (
+      tester,
+    ) async {
+      await pump(tester, const CheckoutScreen(), optedIn: false);
+      // The address is the newest: the question still goes before it.
+      await press(tester, find.text('Recogida en tienda').first);
+      await press(tester, find.text('Envío a domicilio'));
+      await tester.enterText(field('Nombre y apellidos *'), 'Ana');
+      await tester.enterText(field('Email *'), '');
+      await press(tester, filled('Realizar pedido'));
+      expectAt(tester, 'Email *', 'Obligatorio');
+
+      // With another address, so its notice makes the question taller.
+      await tester.enterText(field('Email *'), 'trabajo@example.com');
+      await press(tester, filled('Realizar pedido'));
+      expect(
+        find.text('Elige Sí o No para continuar').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        FocusManager.instance.primaryFocus!.debugLabel,
+        'marketing question',
+      );
+
+      await press(tester, find.text('No, gracias'));
+      await press(tester, filled('Realizar pedido'));
+      expectAt(tester, 'Dirección *', 'Obligatorio');
+      expect(requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
     testWidgets('checkout: an address error does not move to the notes', (

@@ -6,6 +6,7 @@ import { check, now, supabaseAdmin, unwrap, type DbClient } from '../supabase';
 import { loadCartLines, removeOrderedLines } from './cart';
 import { saveOrderCosts } from './costs';
 import { orderDiscount, usableCoupon } from './coupons';
+import { MARKETING_PROMPTS } from './marketing';
 import { sendPaymentConfirmedEmail, sendStatusChangeEmail } from './orderEmails';
 import { DELIVERY_METHODS, getSettings, isSpanishPostalCode, shippingFor } from './settings';
 
@@ -97,9 +98,14 @@ export const checkoutSchema = z
     coupon_code: text(60).nullish(),
     /**
      * true: accepts promotional emails at the account's address (not
-     * contact_email). Leaving it unticked never withdraws an earlier consent.
+     * contact_email). Anything else never withdraws an earlier consent.
      */
     marketing_opt_in: z.boolean().optional(),
+    /**
+     * How the app asked, to store the text the customer saw. Older versions
+     * of the app don't send it: they showed the checkbox.
+     */
+    marketing_prompt: z.enum(MARKETING_PROMPTS).default('checkbox'),
   })
   .superRefine((input, ctx) => {
     if (input.delivery_method === 'shipping' && !input.shipping_address) {
